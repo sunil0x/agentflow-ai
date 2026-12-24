@@ -54,10 +54,24 @@ test_emails = [
 
 
 def run_tests():
-    correct = 0
+    from sklearn.metrics import (
+        accuracy_score,
+        precision_score,
+        recall_score,
+        f1_score,
+        confusion_matrix,
+        classification_report
+)
+
+    y_true = []
+    y_pred = []
+
     failed_emails = []
     error_emails = []
+
     total = len(test_emails)
+
+    categories = ["work", "personal", "promotional", "spam"]
 
     print(f"\nStarting evaluation of {total} emails...\n", flush=True)
 
@@ -71,6 +85,7 @@ def run_tests():
         start_time = time.time()
 
         try:
+            
             result = classify_email(item["email"])
 
             elapsed = time.time() - start_time
@@ -78,45 +93,97 @@ def run_tests():
             actual = result.category
             expected = item["category"]
 
+            y_true.append(expected)
+            y_pred.append(actual)
+
             if actual == expected:
-                correct += 1
                 status = "PASS"
             else:
                 status = "FAIL"
                 failed_emails.append(item["id"])
 
-            # Print every classification
-            print(f"Expected:  {expected}")
-            print(f"Predicted: {actual}")
-            print(f"Status:    {status}")
-            print(f"Priority:  {result.priority}")
-            print(f"Confidence: {result.confidence}")
-            print(f"Time:      {elapsed:.2f} seconds")
-            print("-" * 40, flush=True)
+                print(f"Expected:   {expected}")
+                print(f"Predicted:  {actual}")
+                print(f"Status:     {status}")
+                print(f"Priority:   {result.priority}")
+                print(f"Confidence: {result.confidence}")
+                print(f"Time:       {elapsed:.2f} seconds")
+                print("-" * 40, flush=True)
 
         except Exception as error:
+            
             error_emails.append(item["id"])
             print(f"ERROR: {error}", flush=True)
             print("-" * 40, flush=True)
 
-            # Final summary - outside the loop
-        incorrect = total - correct
-        accuracy = (correct / total) * 100
+        # Evaluation metrics
+    if not y_true:
+        print("No successful predictions available for evaluation.")
+        return
 
-        print("\n" + "=" * 40)
-        print("FINAL TEST SUMMARY")
-        print("=" * 40)
+    accuracy = accuracy_score(y_true, y_pred)
 
-        print(f"Total emails:       {total}")
-        print(f"Correct:            {correct}")
-        print(f"Incorrect:          {len(failed_emails)}")
-        print(f"Errors:             {len(error_emails)}")
-        print(f"Accuracy:           {accuracy:.2f}%")
+    precision = precision_score(
+        y_true, y_pred,
+        labels=categories,
+        average="macro",
+        zero_division=0
+    )
 
-        print(f"Failed email IDs:   {failed_emails}")
-        print(f"Error email IDs:    {error_emails}")
+    recall = recall_score(
+        y_true, y_pred,
+        labels=categories,
+        average="macro",
+        zero_division=0
+    )
 
-        print("=" * 40)
+    f1 = f1_score(
+        y_true, y_pred,
+        labels=categories,
+        average="macro",
+        zero_division=0
+    )
+
+    matrix = confusion_matrix(
+        y_true, y_pred,
+        labels=categories
+    )
+
+    print("\n" + "=" * 50)
+    print("FINAL EVALUATION SUMMARY")
+    print("=" * 50)
+
+    print(f"Total emails:       {total}")
+    print(f"Evaluated emails:   {len(y_true)}")
+    print(f"Correct:            {len(y_true) - len(failed_emails)}")
+    print(f"Incorrect:          {len(failed_emails)}")
+    print(f"Errors:             {len(error_emails)}")
+
+    print("\nOVERALL METRICS")
+    print("-" * 50)
+    print(f"Accuracy:           {accuracy * 100:.2f}%")
+    print(f"Macro Precision:    {precision * 100:.2f}%")
+    print(f"Macro Recall:       {recall * 100:.2f}%")
+    print(f"Macro F1-score:     {f1 * 100:.2f}%")
+
+    print("\nCLASSIFICATION REPORT")
+    print("-" * 50)
+    print(classification_report(
+        y_true,
+        y_pred,
+        labels=categories,
+        zero_division=0
+    ))
+
+    print("CONFUSION MATRIX")
+    print("-" * 50)
+    print("Category order:", categories)
+    print(matrix)
+
+    print("\nFAILED EMAIL IDs:", failed_emails)
+    print("ERROR EMAIL IDs:", error_emails)
+
+    print("=" * 50)
 
 
 if __name__ == "__main__":
