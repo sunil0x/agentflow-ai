@@ -5,8 +5,8 @@ from classifier import classify_email,get_review_status
 def main():
 
     sample_email = """
-    Subject: Weekend Plan
-    Hey! Are you free this Saturday? Let's catch up over lunch.
+    Dear Applicant, your application has been shortlisted.
+    We would like to invite you for a technical interview next Monday at 10 AM.
     """
 
     result = classify_email(sample_email)
