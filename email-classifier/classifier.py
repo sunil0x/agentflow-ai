@@ -36,11 +36,21 @@ def classify_email(email_text: str) -> EmailAnalysis:
     response = requests.post(
         OLLAMA_URL,
         json=payload,
-        timeout=120
+        timeout=300
     )
 
     response.raise_for_status()
+    
+    
 
     ai_output = response.json()["message"]["content"]
 
     return EmailAnalysis.model_validate_json(ai_output)
+
+
+
+def get_review_status(result: EmailAnalysis) -> str:
+    if result.confidence >= 0.8:
+        return "accepted"
+    
+    return "need_review"

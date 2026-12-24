@@ -1,5 +1,5 @@
 
-from classifier import classify_email
+from classifier import classify_email,get_review_status
 
 
 def main():
@@ -15,6 +15,9 @@ def main():
 
     print(f"Category: {result.category}")
     print(f"Priority: {result.priority}")
+    print(f"Confidence: {result.confidence}")
+    status = get_review_status(result)
+    print("Review status:",status)
     print(f"Summary: {result.summary}")
     print(f"Suggested Reply: {result.suggested_reply}")
 

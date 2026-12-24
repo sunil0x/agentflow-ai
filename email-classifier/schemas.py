@@ -15,5 +15,6 @@ class EmailAnalysis(BaseModel):
         'low'
     ]
     
+    confidence : float
     summary: str
     suggested_reply: str
