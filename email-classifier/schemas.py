@@ -1,6 +1,14 @@
 from pydantic import BaseModel
 from typing import Literal
 
+
+class EmailInput(BaseModel):
+    sender:str
+    recipient:str
+    subject:str
+    date:str
+    body:str
+    
 class EmailAnalysis(BaseModel):
     category: Literal[
         'work',

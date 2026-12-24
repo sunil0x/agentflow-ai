@@ -1,7 +1,7 @@
 
 import requests
 
-from schemas import EmailAnalysis
+from schemas import EmailAnalysis,EmailInput
 from prompts import SYSTEM_PROMPT, build_email_prompt
 
 
@@ -9,9 +9,9 @@ OLLAMA_URL = "http://localhost:11434/api/chat"
 MODEL = "qwen2.5:7b"
 
 
-def classify_email(email_text: str) -> EmailAnalysis:
+def classify_email(email: EmailInput) -> EmailAnalysis:
 
-    if not email_text.strip():
+    if not email.body.strip():
         raise ValueError("Email content cannot be empty.")
 
     payload = {
@@ -23,7 +23,7 @@ def classify_email(email_text: str) -> EmailAnalysis:
             },
             {
                 "role": "user",
-                "content": build_email_prompt(email_text)
+                "content": build_email_prompt(email)
             }
         ],
         "format": EmailAnalysis.model_json_schema(),

@@ -1,5 +1,6 @@
 
 from classifier import classify_email
+from schemas import EmailInput
 import time
 
 test_emails = [
@@ -86,7 +87,15 @@ def run_tests():
 
         try:
             
-            result = classify_email(item["email"])
+            email = EmailInput(
+                sender="test.sender@example.com",
+                recipient="test.recipient@example.com",
+                subject=f"Test email {item['id']}",
+                date="2026-12-24",
+                body=item["email"]
+            )
+
+            result = classify_email(email)
 
             elapsed = time.time() - start_time
 

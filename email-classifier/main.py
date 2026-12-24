@@ -1,15 +1,19 @@
 
 from classifier import classify_email,get_review_status
-
+from schemas import EmailInput
 
 def main():
 
-    sample_email = """
-    Dear Applicant, your application has been shortlisted.
-    We would like to invite you for a technical interview next Monday at 10 AM.
-    """
+   
+    email = EmailInput(
+    sender="hr@company.com",
+    recipient="student@gmail.com",
+    subject="Interview Invitation",
+    date="2026-12-24",
+    body="Your application has been shortlisted."
+)
 
-    result = classify_email(sample_email)
+    result = classify_email(email)
 
     print("\n========== EMAIL ANALYSIS ==========")
 
