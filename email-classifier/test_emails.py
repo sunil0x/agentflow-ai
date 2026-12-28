@@ -111,13 +111,13 @@ def run_tests():
                 status = "FAIL"
                 failed_emails.append(item["id"])
 
-                print(f"Expected:   {expected}")
-                print(f"Predicted:  {actual}")
-                print(f"Status:     {status}")
-                print(f"Priority:   {result.priority}")
-                print(f"Confidence: {result.confidence}")
-                print(f"Time:       {elapsed:.2f} seconds")
-                print("-" * 40, flush=True)
+            print(f"Expected:   {expected}")
+            print(f"Predicted:  {actual}")
+            print(f"Status:     {status}")
+            print(f"Priority:   {result.priority}")
+            print(f"Confidence: {result.confidence}")
+            print(f"Time:       {elapsed:.2f} seconds")
+            print("-" * 40, flush=True)
 
         except Exception as error:
             

@@ -4,3 +4,4 @@ pydantic
 fastapi
 uvicorn
 scikit-learn
+psycopg[binary]
