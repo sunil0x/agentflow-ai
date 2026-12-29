@@ -1,6 +1,9 @@
+import logging
+
 from fastapi import APIRouter,HTTPException
 from app.database.connection import get_connection
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 @router.get("/")
 def get_api():
@@ -11,7 +14,8 @@ def get_health():
     try:
         with get_connection() as conn:
             conn.execute("SELECT 1")
-    except Exception:
-        raise HTTPException(status_code =503,detail="database unavailble")
+    except Exception as error:
+        logger.error("health check failed: %s", error)
+        raise HTTPException(status_code =503,detail="database unavailable")
     return {"status": "ok", "database": "up"}
     

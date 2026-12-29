@@ -1,5 +1,6 @@
 import requests
 
+from app.config import LLM_TIMEOUT, OLLAMA_MODEL, OLLAMA_URL
 from app.prompts import SYSTEM_PROMPT, build_email_prompt
 from app.providers.base import (
     LLMProvider,
@@ -11,8 +12,8 @@ from app.schema.email import EmailAnalysis, EmailInput
 
 class OllamaProvider(LLMProvider):
     name = "ollama"
-    model = "qwen2.5:7b"
-    url = "http://localhost:11434/api/chat"
+    model = OLLAMA_MODEL
+    url = OLLAMA_URL
 
     def _send(self, email: EmailInput) -> EmailAnalysis:
         payload = {
@@ -27,7 +28,7 @@ class OllamaProvider(LLMProvider):
         }
 
         try:
-            response = requests.post(self.url, json=payload, timeout=300)
+            response = requests.post(self.url, json=payload, timeout=LLM_TIMEOUT or 300)
             response.raise_for_status()
             ai_output = response.json()["message"]["content"]
             return EmailAnalysis.model_validate_json(ai_output)

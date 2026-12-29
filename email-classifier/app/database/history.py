@@ -32,7 +32,9 @@ def save_classification(
         review_status, provider, model,
     )
     with get_connection() as conn:
-        return conn.execute(sql, params).fetchone()
+        row = conn.execute(sql, params).fetchone()
+    assert row is not None  # INSERT ... RETURNING always yields a row
+    return row
 
 
 def list_history(limit=20, offset=0):

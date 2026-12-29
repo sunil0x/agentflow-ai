@@ -11,12 +11,47 @@ python main.py                   # CLI demo
 python -m tests.test_emails      # accuracy test
 ```
 
+## Choose the LLM
+
+The API uses Ollama by default. To use Gemini or Groq, set `LLM_PROVIDER` and the matching key in `.env`, then restart the server:
+
+```
+LLM_PROVIDER=gemini    # ollama, gemini or groq
+GEMINI_API_KEY=your-key
+GROQ_API_KEY=your-key
+```
+
+Gemini and Groq send email content to their own servers. The CLI demo and accuracy test always use Ollama.
+
+Optional settings (timeout, model names, review threshold, log level) are listed in [.env-example](.env-example). The server refuses to start if a value is invalid.
+
+## Test
+
+```
+pip install -r requirements-dev.txt    # from the project root
+cd email-classifier
+pytest
+```
+
+These tests fake the database and the LLM, so they need no PostgreSQL, Ollama or API keys. `python -m tests.test_emails` is separate: it measures real model accuracy.
+
+## Errors and logs
+
+| Status | Meaning |
+| --- | --- |
+| 422 | Invalid input |
+| 502 | The LLM rejected the request or returned an unusable answer |
+| 503 | The LLM or database is unavailable |
+| 500 | Unexpected error |
+
+Logs go to the server terminal. They record status, timing and result labels, not email content.
+
 ## Layout
 
 ```
 email-classifier/
 ├── main.py            CLI demo
-├── tests/             accuracy test
+├── tests/             unit and API tests, accuracy test
 └── app/
     ├── main.py        FastAPI app
     ├── config.py      settings from .env

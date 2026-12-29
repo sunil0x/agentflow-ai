@@ -1,15 +1,44 @@
+import logging
+import time
+
 import psycopg
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.api.classify import router as classify_router
 from app.api.health import router as health_router
+from app.config import LOG_LEVEL
+
+# LOG_LEVEL applies to our code only. Third-party libraries stay at WARNING,
+# because their debug logs include request bodies, and so email content.
+logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("app").setLevel(LOG_LEVEL)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="AgentFlow AI", version="0.1.0")
 app.include_router(health_router)
 app.include_router(classify_router)
 
 
+@app.middleware("http")
+async def log_requests(request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    logger.info(
+        "%s %s -> %s in %.2fs",
+        request.method,
+        request.url.path,
+        response.status_code,
+        time.perf_counter() - start,
+    )
+    return response
+
+
 @app.exception_handler(psycopg.Error)
 def database_error(request, exc):
-    return JSONResponse(status_code=503, content={"detail": "database unavailable"})
+    # Connection errors are safe to log in full; other messages can quote the row.
+    if isinstance(exc, psycopg.OperationalError):
+        logger.error("database unavailable: %s", exc)
+        return JSONResponse(status_code=503, content={"detail": "database unavailable"})
+    logger.error("database error: %s (sqlstate=%s)", type(exc).__name__, exc.sqlstate)
+    return JSONResponse(status_code=500, content={"detail": "database error"})

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Literal
 
 
@@ -23,6 +23,6 @@ class EmailAnalysis(BaseModel):
         'low'
     ]
     
-    confidence : float
+    confidence : float = Field(ge=0, le=1)
     summary: str
     suggested_reply: str

@@ -1,7 +1,13 @@
 from app.providers.base import LLMProvider
+from app.providers.gemini import GeminiProvider
+from app.providers.groq import GroqProvider
 from app.providers.ollama import OllamaProvider
 
-PROVIDERS = {OllamaProvider.name: OllamaProvider}
+PROVIDERS = {
+    OllamaProvider.name: OllamaProvider,
+    GeminiProvider.name: GeminiProvider,
+    GroqProvider.name: GroqProvider,
+}
 
 
 def get_provider(name: str) -> LLMProvider:
