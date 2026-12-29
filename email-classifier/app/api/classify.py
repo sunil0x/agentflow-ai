@@ -1,8 +1,7 @@
-import requests
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import ValidationError
 
 from app.database.history import get_by_id, list_history
+from app.providers.base import ProviderResponseError, ProviderUnavailableError
 from app.schema.classification import ClassifyRequest, ClassifyResponse, HistoryItem
 from app.services.classification_services import classify_and_save
 
@@ -13,13 +12,10 @@ router = APIRouter()
 def classify(request: ClassifyRequest):
     try:
         return classify_and_save(request)
-    # ValidationError is a kind of ValueError, so it must come first
-    except ValidationError:
-        raise HTTPException(502, "model returned an invalid answer")
-    except (requests.ConnectionError, requests.Timeout):
-        raise HTTPException(503, "ollama is unavailable")
-    except requests.RequestException:
-        raise HTTPException(502, "ollama request failed")
+    except ProviderUnavailableError as error:
+        raise HTTPException(503, str(error))
+    except ProviderResponseError as error:
+        raise HTTPException(502, str(error))
     except ValueError:
         raise HTTPException(422, "email content cannot be empty")
 

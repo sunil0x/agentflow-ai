@@ -1,6 +1,6 @@
 
-from classifier import classify_email
-from schemas import EmailInput
+from app.providers.ollama import OllamaProvider
+from app.schema.email import EmailInput
 import time
 
 test_emails = [
@@ -95,7 +95,7 @@ def run_tests():
                 body=item["email"]
             )
 
-            result = classify_email(email)
+            result = OllamaProvider().classify(email)
 
             elapsed = time.time() - start_time
 

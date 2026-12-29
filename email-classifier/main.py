@@ -1,6 +1,7 @@
 
-from classifier import classify_email,get_review_status
-from schemas import EmailInput
+from app.providers.ollama import OllamaProvider
+from app.schema.email import EmailInput
+from app.services.review import get_review_status
 
 def main():
 
@@ -13,7 +14,7 @@ def main():
     body="Your application has been shortlisted."
 )
 
-    result = classify_email(email)
+    result = OllamaProvider().classify(email)
 
     print("\n========== EMAIL ANALYSIS ==========")
 

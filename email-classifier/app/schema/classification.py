@@ -1,7 +1,7 @@
 from pydantic import BaseModel,Field
 from typing import Literal
 from datetime import datetime
-from schemas import EmailAnalysis
+from app.schema.email import EmailAnalysis
 
 class ClassifyRequest(BaseModel):
     sender: str

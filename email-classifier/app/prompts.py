@@ -102,7 +102,7 @@ EMAIL CONTEXT ANALYSIS:
         Return only valid JSON matching the requested schema.
         Do not include explanations outside the JSON response.
                 """
-from schemas import EmailInput
+from app.schema.email import EmailInput
 def build_email_prompt(email: EmailInput) -> str:
     return f"""
     Analyze the following email.
