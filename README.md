@@ -6,6 +6,7 @@ An AI-powered email assistant built with Python, Ollama and LLMs for intelligent
 From the `email-classifier` folder, with Ollama running:
 
 ```
+python -m app.database.migrate   # create or update the tables (run after pulling changes)
 uvicorn app.main:app --reload    # API, docs at http://127.0.0.1:8000/docs (needs PostgreSQL)
 python main.py                   # CLI demo
 python -m tests.test_emails      # accuracy test
