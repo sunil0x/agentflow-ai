@@ -1,6 +1,10 @@
 import psycopg
 import pytest
 
+from unittest.mock import MagicMock
+from app.providers import groq
+from app.providers.groq import GroqProvider
+
 from app.api import classify as classify_api
 from app.api import health as health_api
 from app.providers.base import ProviderResponseError, ProviderUnavailableError
@@ -90,3 +94,24 @@ def test_health_reports_database_down(client, monkeypatch):
     monkeypatch.setattr(health_api, "get_connection", fail)
 
     assert client.get("/health").status_code == 503
+
+
+@pytest.mark.parametrize("name", ["ollama", "groq"])
+def test_provider_can_be_chosen_per_request(client, llm, email, monkeypatch, name):
+    monkeypatch.setattr(GroqProvider, "_send", MagicMock(return_value=llm.return_value))
+
+    saved = client.post(f"/classify?provider={name}", json=email).json()
+
+    assert saved["provider"] == name
+
+
+def test_unknown_provider_is_rejected(client, llm, email):
+    assert client.post("/classify?provider=abc", json=email).status_code == 422
+    llm.assert_not_called()
+
+
+def test_unconfigured_provider_saves_nothing(client, database, email, monkeypatch):
+    monkeypatch.setattr(groq, "GROQ_API_KEY", None)
+
+    assert client.post("/classify?provider=groq", json=email).status_code == 503
+    assert database == []

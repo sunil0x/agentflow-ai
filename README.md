@@ -24,6 +24,8 @@ GROQ_API_KEY=your-key
 
 Gemini and Groq send email content to their own servers. The CLI demo and accuracy test always use Ollama.
 
+To pick a provider for one request, use `POST /classify?provider=groq` (`ollama`, `gemini` or `groq`). Without it, `LLM_PROVIDER` is used.
+
 Optional settings (timeout, model names, review threshold, log level) are listed in [.env-example](.env-example). The server refuses to start if a value is invalid.
 
 ## Test

@@ -2,6 +2,7 @@ import logging
 
 from app.config import LLM_PROVIDER
 from app.database.history import save_classification
+from app.providers.base import LLMProvider, ProviderUnavailableError
 from app.providers.factory import get_provider
 from app.schema.classification import ClassifyRequest
 from app.schema.email import EmailInput
@@ -13,15 +14,26 @@ provider = get_provider(LLM_PROVIDER)
 logger = logging.getLogger(__name__)
 
 
-def classify_and_save(request: ClassifyRequest):
+def select_provider(name: str | None) -> LLMProvider:
+    """Return the default provider, or the requested one."""
+    if name is None or name == provider.name:
+        return provider
+    try:
+        return get_provider(name)
+    except ValueError as error:
+        raise ProviderUnavailableError(f"{name} is not configured") from error
+
+
+def classify_and_save(request: ClassifyRequest, provider_name: str | None = None):
+    selected = select_provider(provider_name)
     email = request.model_dump()
-    analysis = provider.classify(EmailInput(**email))
+    analysis = selected.classify(EmailInput(**email))
     saved = save_classification(
         **email,
         **analysis.model_dump(),
         review_status=get_review_status(analysis),
-        provider=provider.name,
-        model=provider.model,
+        provider=selected.name,
+        model=selected.model,
     )
     logger.info(
         "saved classification id=%s category=%s priority=%s review_status=%s",

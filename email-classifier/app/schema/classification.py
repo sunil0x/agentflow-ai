@@ -3,6 +3,8 @@ from typing import Literal
 from datetime import datetime
 from app.schema.email import EmailAnalysis
 
+
+ProviderName = Literal['ollama','groq','gemini']
 class ClassifyRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 

@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 
 from app.database.history import get_by_id, list_history
 from app.providers.base import ProviderResponseError, ProviderUnavailableError
-from app.schema.classification import ClassifyRequest, ClassifyResponse, HistoryItem
+from app.schema.classification import ClassifyRequest, ClassifyResponse, HistoryItem,ProviderName
 from app.services.classification_services import classify_and_save
 
 router = APIRouter()
@@ -11,9 +11,9 @@ MAX_BIGINT = 2**63 - 1
 
 
 @router.post("/classify", response_model=ClassifyResponse)
-def classify(request: ClassifyRequest):
+def classify(request: ClassifyRequest,provider: ProviderName | None= None):
     try:
-        return classify_and_save(request)
+        return classify_and_save(request,provider)
     except ProviderUnavailableError as error:
         raise HTTPException(503, str(error))
     except ProviderResponseError as error:
