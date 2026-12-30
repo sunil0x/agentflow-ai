@@ -12,6 +12,7 @@ os.environ.update(
     GEMINI_API_KEY="test-key",
     GROQ_API_KEY="test-key",
     DB_PORT="1",
+    APP_API_KEY="",
 )
 
 from datetime import datetime, timezone
