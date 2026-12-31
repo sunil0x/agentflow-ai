@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from datetime import datetime
 
 import requests
 from cryptography.fernet import InvalidToken
@@ -48,23 +49,35 @@ def _credentials() -> Credentials:
     )
 
 
-def list_messages(
-    limit: int, skip: Callable[[list[str]], set[str]] | None = None
-) -> list[dict]:
-    """Return the newest inbox messages, newest first.
+def _list_ids(session, limit: int, since: datetime | None) -> list[str]:
+    params = {"maxResults": limit, "labelIds": "INBOX"}
+    if since:
+        params |= {"maxResults": 500, "q": f"after:{int(since.timestamp())}"}
 
-    `skip` gets the listed ids and returns those that need not be downloaded.
+    ids = []
+    while True:
+        response = session.get(MESSAGES_URL, params=params, timeout=30)
+        response.raise_for_status()
+        page = response.json()
+        ids += [item["id"] for item in page.get("messages", [])]
+        if since is None or "nextPageToken" not in page:
+            return ids
+        params = {**params, "pageToken": page["nextPageToken"]}
+
+
+def list_messages(
+    limit: int,
+    skip: Callable[[list[str]], set[str]] | None = None,
+    since: datetime | None = None,
+) -> list[dict]:
+    """Return the newest `limit` inbox messages, or all of them after `since`.
+
+    The newest comes first. `skip` gets the listed ids and returns those that need
+    not be downloaded.
     """
     try:
         with AuthorizedSession(_credentials()) as session:
-            listing = session.get(
-                MESSAGES_URL,
-                params={"maxResults": limit, "labelIds": "INBOX"},
-                timeout=30,
-            )
-            listing.raise_for_status()
-
-            ids = [item["id"] for item in listing.json().get("messages", [])]
+            ids = _list_ids(session, limit, since)
             skipped = skip(ids) if skip and ids else set()
 
             messages = []

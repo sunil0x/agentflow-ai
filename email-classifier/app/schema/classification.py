@@ -14,6 +14,7 @@ class ClassifyRequest(BaseModel):
     date: str = Field(max_length=100)
     body: str = Field(min_length=1, max_length=20_000)
     attachments: list[Attachment] = Field(default=[], max_length=20)
+    received_at: datetime | None = None
 
     @field_validator("sender", "recipient", "subject", "date", "body")
     @classmethod
@@ -39,6 +40,7 @@ class ClassifyResponse(EmailAnalysis):
 class SyncedEmail(ClassifyResponse):
     sender: str
     subject: str
+    received_at: datetime | None = None
     attachments: list[Attachment] = []
 
 
@@ -55,6 +57,7 @@ class HistoryItem(ClassifyResponse):
     date:str
     body:str
     attachments: list[Attachment] = []
+    received_at: datetime | None = None
     
 
 

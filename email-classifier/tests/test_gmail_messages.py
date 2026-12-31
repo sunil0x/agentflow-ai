@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -82,6 +83,13 @@ def test_every_message_can_be_classified(raw, body):
     ClassifyRequest.model_validate({k: v for k, v in parsed.items() if k != "id"})
 
 
+def test_received_time_comes_from_gmail_not_the_date_header():
+    raw = message(headers=[("Date", "Mon, 1 Jan 2001 00:00:00 +0000")])
+    raw["internalDate"] = "1798740000000"
+
+    assert parse_message(raw)["received_at"].timestamp() == 1798740000
+
+
 def test_attachments_are_described_but_inline_pictures_are_not():
     def file(name, mime_type, disposition):
         return {
@@ -141,6 +149,26 @@ def test_skipped_messages_are_not_downloaded(gmail):
 
     assert gmail_reader.list_messages(5, skip=set) == []
     assert gmail.get.call_count == 1
+
+
+def test_since_lists_every_page(gmail):
+    gmail.get.side_effect = [
+        reply({"messages": [{"id": "b"}], "nextPageToken": "page-2"}),
+        reply({"messages": [{"id": "a"}]}),
+    ]
+    listed = []
+
+    def skip(ids):
+        listed.extend(ids)
+        return set(ids)
+
+    since = datetime.fromtimestamp(1798740000, timezone.utc)
+    gmail_reader.list_messages(1, skip, since)
+
+    assert listed == ["b", "a"]
+    first, second = (call.kwargs["params"] for call in gmail.get.call_args_list)
+    assert first["q"] == second["q"] == "after:1798740000"
+    assert second["pageToken"] == "page-2"
 
 
 def test_revoked_token_asks_to_connect_again(gmail):

@@ -24,7 +24,7 @@ def inbox(monkeypatch, database):
         lambda ids: {row["gmail_message_id"] for row in database} & set(ids),
     )
 
-    def list_messages(limit, skip):
+    def list_messages(limit, skip, since=None):
         known = skip([email["id"] for email in emails])
         return [dict(email) for email in emails if email["id"] not in known]
 
@@ -40,7 +40,7 @@ def subjects(response):
 
 
 def test_each_email_is_classified_only_once(client, inbox, database, llm):
-    assert subjects(sync(client)) == ["old", "new"]
+    assert subjects(sync(client)) == ["new", "old"]
 
     second = sync(client).json()
 
@@ -75,6 +75,32 @@ def test_an_llm_that_is_down_from_the_start_is_an_error(client, inbox, database,
 
     assert sync(client).status_code == 503
     assert database == []
+
+
+def test_catch_up_continues_from_the_last_complete_run(monkeypatch):
+    account = {"email": "me@example.com", "synced_at": None}
+    result = {"stopped": "ollama is unavailable"}
+    since_values = []
+
+    def sync_inbox(limit, since):
+        since_values.append(since)
+        return result
+
+    monkeypatch.setattr(gmail_sync, "sync_inbox", sync_inbox)
+    monkeypatch.setattr(gmail_sync, "get_account", lambda: account)
+    monkeypatch.setattr(
+        gmail_sync, "save_synced_at", lambda email, time: account.update(synced_at=time)
+    )
+
+    gmail_sync.catch_up()
+    assert account["synced_at"] is None  # stopped early, so nothing is marked done
+
+    result["stopped"] = None
+    gmail_sync.catch_up()
+    first_complete = account["synced_at"]
+    gmail_sync.catch_up()
+
+    assert since_values == [None, None, first_complete - gmail_sync.OVERLAP]
 
 
 def test_a_second_sync_is_refused_while_one_runs(client, inbox):

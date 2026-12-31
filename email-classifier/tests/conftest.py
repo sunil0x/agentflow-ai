@@ -17,6 +17,7 @@ os.environ.update(
     GOOGLE_CLIENT_SECRET="test-secret",
     GOOGLE_REDIRECT_URI="http://localhost:8000/auth/google/callback",
     TOKEN_ENCRYPTION_KEY="A" * 43 + "=",
+    SYNC_INTERVAL_MINUTES="",
 )
 
 from datetime import datetime, timezone

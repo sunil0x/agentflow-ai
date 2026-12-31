@@ -20,20 +20,23 @@ def save_classification(
     model,
     gmail_message_id=None,
     attachments=(),
+    received_at=None,
 ):
     sql = """
         INSERT INTO classifications (
             sender, recipient, subject, date, body,
             category, priority, confidence, summary, suggested_reply,
-            review_status, provider, model, gmail_message_id, attachments
+            review_status, provider, model, gmail_message_id, attachments,
+            received_at
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING *
     """
     params = (
         sender, recipient, subject, date, body,
         category, priority, confidence, summary, suggested_reply,
         review_status, provider, model, gmail_message_id, Jsonb(list(attachments)),
+        received_at,
     )
     with get_connection() as conn:
         row = conn.execute(sql, params).fetchone()
@@ -50,9 +53,10 @@ def classified_gmail_ids(message_ids: list[str]) -> set[str]:
 
 
 def list_history(limit=20, offset=0):
+    # Newest email first. Typed-in emails have no received time.
     sql = """
         SELECT * FROM classifications
-        ORDER BY created_at DESC, id DESC
+        ORDER BY COALESCE(received_at, created_at) DESC, id DESC
         LIMIT %s OFFSET %s
     """
     with get_connection() as conn:

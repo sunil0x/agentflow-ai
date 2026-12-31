@@ -3,6 +3,7 @@
 import base64
 import html
 import re
+from datetime import datetime
 from email.header import decode_header, make_header
 from email.message import Message
 from html.parser import HTMLParser
@@ -107,6 +108,14 @@ def _attachments(payload: dict) -> list[dict]:
     return found[:20]
 
 
+def received_time(message: dict) -> datetime | None:
+    """When Gmail received the message, in this computer's time zone."""
+    milliseconds = message.get("internalDate")
+    if milliseconds is None:
+        return None
+    return datetime.fromtimestamp(int(milliseconds) / 1000).astimezone()
+
+
 def parse_message(message: dict) -> dict:
     """Return the id and the classifier's input fields, within its limits."""
     payload = message.get("payload", {})
@@ -130,4 +139,5 @@ def parse_message(message: dict) -> dict:
         "date": header("date", 100),
         "body": body[:20_000],
         "attachments": _attachments(payload),
+        "received_at": received_time(message),
     }

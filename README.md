@@ -55,7 +55,7 @@ py -m tests.test_emails               # accuracy test
 
 ## Connect Gmail (optional)
 
-The app asks for read-only access. It can't send, delete or change your mail. You can connect an account, view its latest emails and classify them on request; automatic syncing is not built yet.
+The app asks for read-only access. It can't send, delete or change your mail. You can connect an account, view its latest emails and classify them on request or automatically.
 
 Finish Setup and Run first. You need your own Google client: a Personal mode client only works for the account that created it.
 
@@ -82,9 +82,10 @@ Finish Setup and Run first. You need your own Google client: a Personal mode cli
 
 8. Check later with `GET /auth/google/status`.
 9. Read your newest inbox emails with `GET /gmail/messages?limit=5` (1 to 20). They are shown only: not classified, not saved and not sent to an LLM.
-10. Classify them with `POST /gmail/sync?limit=10` (1 to 50). Emails classified before are skipped, and the results appear in `GET /history`. Add `&provider=ollama` to choose the LLM.
+10. Classify them with `POST /gmail/sync?limit=10` (1 to 50). Emails classified before are skipped, and the results appear in `GET /history`, newest received email first. Add `&provider=ollama` to choose the LLM.
+11. To sync automatically, set `SYNC_INTERVAL_MINUTES=5` in `.env` and restart the server. It syncs when it starts and then every 5 minutes, using `LLM_PROVIDER`. The first run takes the newest 50 inbox emails. Later runs take everything that arrived since the last complete run, so nothing is missed while the server is off. The server terminal shows each run. The first run can take several minutes with a local model. Run only one server process.
 
-Sync sends each new email to the LLM and saves it, including its text, in your database. For attachments, only the name, type and size are saved and shown to the LLM; the files stay in Gmail. With `gemini` or `groq`, the content goes to their servers. It only looks at the newest `limit` inbox emails, so older ones are missed if more than that arrived since the last sync.
+Sync sends each new email to the LLM and saves it, including its text, in your database. For attachments, only the name, type and size are saved and shown to the LLM; the files stay in Gmail. With `gemini` or `groq`, the content goes to their servers. `POST /gmail/sync` only looks at the newest `limit` inbox emails; automatic sync picks up the rest.
 
 The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
 

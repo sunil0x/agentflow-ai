@@ -1,5 +1,6 @@
 import logging
 import time
+from contextlib import asynccontextmanager
 
 import psycopg
 from fastapi import FastAPI,Depends
@@ -9,9 +10,10 @@ from app.api.classify import router as classify_router
 from app.api.gmail import messages_router as gmail_messages_router
 from app.api.gmail import router as gmail_router
 from app.api.health import router as health_router
-from app.config import LOG_LEVEL
+from app.config import LOG_LEVEL, SYNC_INTERVAL_MINUTES
 
 from app.security.access import require_api_key
+from app.services.auto_sync import start_auto_sync
 
 # LOG_LEVEL applies to our code only. Third-party libraries stay at WARNING,
 # because their debug logs include request bodies, and so email content.
@@ -19,7 +21,16 @@ logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("app").setLevel(LOG_LEVEL)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="AgentFlow AI", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app):
+    stop = start_auto_sync(SYNC_INTERVAL_MINUTES) if SYNC_INTERVAL_MINUTES else None
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="AgentFlow AI", version="0.1.0", lifespan=lifespan)
 app.include_router(health_router)
 app.include_router(classify_router, dependencies=[Depends(require_api_key)])
 app.include_router(gmail_router)
