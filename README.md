@@ -14,7 +14,7 @@ The commands use `py`, the Python launcher for Windows. On macOS/Linux, type `py
    cd agentflow-ai
    py -m venv venv
    venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
-   pip install -r requirements.txt
+   py -m pip install -r requirements.txt
    ```
 
 2. Copy `.env-example` to `.env`:
@@ -23,7 +23,7 @@ The commands use `py`, the Python launcher for Windows. On macOS/Linux, type `py
    copy .env-example .env         # macOS/Linux: cp .env-example .env
    ```
 
-3. Create an empty PostgreSQL database (in pgAdmin, or `CREATE DATABASE agentflow;` in psql). Put its name, user, password and port in the `DB_*` lines of `.env`.
+3. Create an empty PostgreSQL database (in pgAdmin, or `CREATE DATABASE agentflow;` in psql). Put its name, user, password, port and host (`localhost` for your own computer) in the `DB_*` lines of `.env`.
 
 4. Set up one LLM:
    - Ollama: run `ollama pull qwen2.5:7b`.
@@ -35,34 +35,54 @@ The commands use `py`, the Python launcher for Windows. On macOS/Linux, type `py
    py -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
 
-## Connect Gmail (optional)
-
-The app asks for read-only access. It can't send, delete or change your mail. Reading new emails is not built yet; this step only connects the account.
-
-1. Create your own Google project in [Personal mode](https://console.cloud.google.com/auth/overview/personal) and enable the Gmail API in it.
-2. Create a **Web application** OAuth client with the redirect URI `http://localhost:8000/auth/google/callback`.
-3. Put the client ID and secret in the `GOOGLE_*` lines of `.env`.
-4. Create an encryption key and put it in `TOKEN_ENCRYPTION_KEY`:
-
-   ```
-   py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-   ```
-
-5. Run the migration and start the server (see Run). On the docs page, call `GET /auth/google/login`, open the returned `auth_url` in your browser and allow access.
-6. Check with `GET /auth/google/status`.
-
-The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
-
 ## Run
 
 From the `email-classifier` folder (`cd email-classifier`), with the virtual environment active and Ollama running if you use it:
 
 ```
-py -m app.database.migrate       # create or update the tables (run after pulling changes)
-py -m uvicorn app.main:app --reload   # API, docs at http://127.0.0.1:8000/docs (needs PostgreSQL)
-py main.py                       # CLI demo
-py -m tests.test_emails          # accuracy test
+py -m app.database.migrate            # create or update the tables (run first, and after pulling changes)
+py -m uvicorn app.main:app --reload   # start the API (needs PostgreSQL)
 ```
+
+Open http://127.0.0.1:8000/docs. `GET /health` should answer `"database": "up"`.
+
+Other commands, from the same folder:
+
+```
+py main.py                            # CLI demo
+py -m tests.test_emails               # accuracy test
+```
+
+## Connect Gmail (optional)
+
+The app asks for read-only access. It can't send, delete or change your mail. Reading new emails is not built yet; this step only connects the account.
+
+Finish Setup and Run first. You need your own Google client: a Personal mode client only works for the account that created it.
+
+1. Open the [Personal mode page](https://console.cloud.google.com/auth/overview/personal), signed in with the Gmail account you want to connect. Choose **Create a new project** if asked.
+2. Set **Application type** to **Web application** and **Authorized redirect URI** to `http://localhost:8000/auth/google/callback`. Leave the AI-powered agent box unchecked, accept the terms and click **Continue**.
+3. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. The secret is shown only once. Leave `GOOGLE_REDIRECT_URI` as it is.
+4. Open the [Gmail API page](https://console.cloud.google.com/apis/library/gmail.googleapis.com), select the new project and click **Enable**.
+5. Create an encryption key and put it in `TOKEN_ENCRYPTION_KEY`:
+
+   ```
+   py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+6. Restart the server (**Ctrl+C**, then start it again). It reads `.env` only when it starts.
+7. Open http://127.0.0.1:8000/docs, click **Authorize** if you set `APP_API_KEY`, and run `GET /auth/google/login`. Open the returned `auth_url` (without the quotes) in your browser, choose the same account and allow access. The browser shows `"connected": true`.
+
+   On Windows you can do this step from a second terminal instead, in `email-classifier` with the virtual environment active:
+
+   ```powershell
+   $key = py -c "from app.config import APP_API_KEY; print(APP_API_KEY)"
+   $r = Invoke-RestMethod http://127.0.0.1:8000/auth/google/login -Headers @{ 'X-API-Key' = $key }
+   Start-Process $r.auth_url
+   ```
+
+8. Check later with `GET /auth/google/status`.
+
+The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
 
 ## Choose the LLM
 
@@ -83,7 +103,7 @@ Optional settings (timeout, model names, review threshold, log level) are listed
 ## Test
 
 ```
-pip install -r requirements-dev.txt    # from the project root
+py -m pip install -r requirements-dev.txt    # from the project root
 cd email-classifier
 py -m pytest
 ```
@@ -95,12 +115,25 @@ These tests fake the database and the LLM, so they need no PostgreSQL, Ollama or
 | Status | Meaning |
 | --- | --- |
 | 400 | Gmail sign-in was cancelled or expired |
+| 401 | Missing or wrong API key |
 | 422 | Invalid input |
-| 502 | The LLM rejected the request or returned an unusable answer |
-| 503 | The LLM or database is unavailable |
+| 502 | The LLM or Google rejected the request or returned an unusable answer |
+| 503 | The LLM or database is unavailable, or Gmail is not configured |
 | 500 | Unexpected error |
 
 Logs go to the server terminal. They record status, timing and result labels, not email content.
+
+## Common problems
+
+| Problem | Fix |
+| --- | --- |
+| `APP_API_KEY must be at least 32 characters` | Use a longer key, or leave it empty. |
+| `/health` says `database unavailable` | Start PostgreSQL and check the `DB_*` values. |
+| `Fatal error in launcher` | The project folder moved after `venv` was created. Delete `venv` and repeat Setup step 1 from `py -m venv venv`. |
+| Google: `Error 403: access_denied` | Your client is in an External project in Testing mode. Use a Personal mode client, or add your address under **Audience → Test users** (you then sign in again every 7 days). |
+| Google: `Error 403: client_user_mismatch` | Sign in with the account that created the Google project. |
+| Google: `Error 400: redirect_uri_mismatch` | The redirect URI in Google must exactly match `GOOGLE_REDIRECT_URI`. |
+| `Field required` at `/auth/google/callback` | Don't open that address yourself. Start from `GET /auth/google/login`. |
 
 ## Layout
 
