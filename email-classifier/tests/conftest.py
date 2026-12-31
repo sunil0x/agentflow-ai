@@ -13,6 +13,10 @@ os.environ.update(
     GROQ_API_KEY="test-key",
     DB_PORT="1",
     APP_API_KEY="",
+    GOOGLE_CLIENT_ID="test-id",
+    GOOGLE_CLIENT_SECRET="test-secret",
+    GOOGLE_REDIRECT_URI="http://localhost:8000/auth/google/callback",
+    TOKEN_ENCRYPTION_KEY="A" * 43 + "=",
 )
 
 from datetime import datetime, timezone

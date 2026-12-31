@@ -7,3 +7,6 @@ scikit-learn
 psycopg[binary]
 google-genai==3.12.0
 openai
+
+google-auth-oauthlib
+cryptography

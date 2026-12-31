@@ -35,7 +35,23 @@ The commands use `py`, the Python launcher for Windows. On macOS/Linux, type `py
    py -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
 
-Gmail connection is not built yet, so leave the `GOOGLE_*` lines as they are. It will need your own Google Cloud project and credentials.
+## Connect Gmail (optional)
+
+The app asks for read-only access. It can't send, delete or change your mail. Reading new emails is not built yet; this step only connects the account.
+
+1. Create your own Google project in [Personal mode](https://console.cloud.google.com/auth/overview/personal) and enable the Gmail API in it.
+2. Create a **Web application** OAuth client with the redirect URI `http://localhost:8000/auth/google/callback`.
+3. Put the client ID and secret in the `GOOGLE_*` lines of `.env`.
+4. Create an encryption key and put it in `TOKEN_ENCRYPTION_KEY`:
+
+   ```
+   py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   ```
+
+5. Run the migration and start the server (see Run). On the docs page, call `GET /auth/google/login`, open the returned `auth_url` in your browser and allow access.
+6. Check with `GET /auth/google/status`.
+
+The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
 
 ## Run
 
@@ -43,7 +59,7 @@ From the `email-classifier` folder (`cd email-classifier`), with the virtual env
 
 ```
 py -m app.database.migrate       # create or update the tables (run after pulling changes)
-uvicorn app.main:app --reload    # API, docs at http://127.0.0.1:8000/docs (needs PostgreSQL)
+py -m uvicorn app.main:app --reload   # API, docs at http://127.0.0.1:8000/docs (needs PostgreSQL)
 py main.py                       # CLI demo
 py -m tests.test_emails          # accuracy test
 ```
@@ -69,7 +85,7 @@ Optional settings (timeout, model names, review threshold, log level) are listed
 ```
 pip install -r requirements-dev.txt    # from the project root
 cd email-classifier
-pytest
+py -m pytest
 ```
 
 These tests fake the database and the LLM, so they need no PostgreSQL, Ollama or API keys. `py -m tests.test_emails` is separate: it measures real model accuracy.
@@ -78,6 +94,7 @@ These tests fake the database and the LLM, so they need no PostgreSQL, Ollama or
 
 | Status | Meaning |
 | --- | --- |
+| 400 | Gmail sign-in was cancelled or expired |
 | 422 | Invalid input |
 | 502 | The LLM rejected the request or returned an unusable answer |
 | 503 | The LLM or database is unavailable |
