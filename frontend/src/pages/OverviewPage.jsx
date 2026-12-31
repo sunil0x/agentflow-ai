@@ -99,7 +99,10 @@ function GmailPanel({ status }) {
   if (!status.connected) {
     return (
       <p className="p-4 text-[13px] text-muted">
-        Gmail is not connected. The README explains how to connect it.
+        Gmail is not connected.{' '}
+        <Link to="/settings/gmail" className="font-medium text-accent hover:underline">
+          Connect it
+        </Link>
       </p>
     )
   }

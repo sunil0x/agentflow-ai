@@ -1,6 +1,7 @@
 const VARIANTS = {
   primary: 'bg-accent text-white hover:bg-accent/90',
   secondary: 'border border-line bg-surface hover:bg-canvas',
+  danger: 'bg-danger text-white hover:bg-danger/90',
 }
 
 export function Button({

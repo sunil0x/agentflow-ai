@@ -69,6 +69,43 @@ export const useReclassify = (id) =>
 export const useProviders = () =>
   useQuery({ queryKey: ['providers'], queryFn: () => request('/providers') })
 
+export const useProviderStatus = () =>
+  useQuery({
+    queryKey: ['provider-status'],
+    queryFn: () => request('/providers/status'),
+    staleTime: 60_000,
+  })
+
+export const useSettings = () =>
+  useQuery({ queryKey: ['settings'], queryFn: () => request('/settings') })
+
+export function useUpdateSettings() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (changes) => request('/settings', { method: 'PATCH', body: changes }),
+    onSuccess: (settings) => {
+      client.setQueryData(['settings'], settings)
+      client.invalidateQueries({ queryKey: ['sync-status'] })
+      return client.invalidateQueries({ queryKey: ['providers'] })
+    },
+  })
+}
+
+/** Leaves the dashboard for Google's sign-in page, which returns here afterwards. */
+export const useConnectGmail = () =>
+  useMutation({
+    mutationFn: () => request('/auth/google/login', { params: { from_dashboard: true } }),
+    onSuccess: ({ auth_url: url }) => window.location.assign(url),
+  })
+
+export function useDisconnectGmail() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => request('/auth/google', { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['sync-status'] }),
+  })
+}
+
 export const useStats = () =>
   useQuery({
     queryKey: ['stats'],

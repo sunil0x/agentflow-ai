@@ -6,6 +6,9 @@ import { FOLDERS } from './lib/folders'
 import { HistoryPage } from './pages/HistoryPage'
 import { InboxPage } from './pages/InboxPage'
 import { OverviewPage } from './pages/OverviewPage'
+import { GmailPage } from './pages/settings/GmailPage'
+import { PreferencesPage } from './pages/settings/PreferencesPage'
+import { ProvidersPage } from './pages/settings/ProvidersPage'
 import { SignInPage } from './pages/SignInPage'
 
 export default function App() {
@@ -33,6 +36,9 @@ export default function App() {
         ))}
         <Route path="overview" element={<OverviewPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="settings/providers" element={<ProvidersPage />} />
+        <Route path="settings/gmail" element={<GmailPage />} />
+        <Route path="settings/preferences" element={<PreferencesPage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </Route>
     </Routes>

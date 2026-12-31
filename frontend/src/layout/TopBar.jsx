@@ -13,8 +13,8 @@ function SearchBox() {
   const navigate = useNavigate()
   const query = params.get('q') ?? ''
   const current = pathname.split('/')[1]
-  // Overview has no list of its own, so searching there opens the inbox.
-  const folder = current === 'overview' ? 'inbox' : current
+  // Pages without an email list open the inbox when searching.
+  const folder = ['overview', 'settings'].includes(current) ? 'inbox' : current
 
   const search = (text) => {
     const next = new URLSearchParams(params)
@@ -129,7 +129,7 @@ function AccountMenu({ email, canSignOut }) {
 export function TopBar({ canSignOut, onToggleSidebar, onOpenMenu }) {
   const { pathname } = useLocation()
   const status = useSyncStatus()
-  const title = PAGES.find((page) => page.path === pathname.split('/')[1])?.title
+  const title = PAGES.find((page) => `${pathname}/`.startsWith(`/${page.path}/`))?.title
 
   useEffect(() => {
     document.title = title ? `${title} · AgentFlow AI` : 'AgentFlow AI'

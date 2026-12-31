@@ -1,10 +1,13 @@
 import {
   Briefcase,
   ClipboardCheck,
+  Cpu,
   History,
   Inbox,
   LayoutDashboard,
+  Mail,
   ShieldAlert,
+  SlidersHorizontal,
   Tag,
   User,
 } from 'lucide-react'
@@ -49,5 +52,13 @@ export const NAVIGATION = [
   {
     label: 'Analytics',
     items: [{ path: 'history', title: 'Classification History', icon: History }],
+  },
+  {
+    label: 'Settings',
+    items: [
+      { path: 'settings/providers', title: 'AI Providers', icon: Cpu },
+      { path: 'settings/gmail', title: 'Gmail Integration', icon: Mail },
+      { path: 'settings/preferences', title: 'Preferences', icon: SlidersHorizontal },
+    ],
   },
 ]

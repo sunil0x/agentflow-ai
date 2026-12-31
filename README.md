@@ -70,7 +70,9 @@ Finish Setup and Run first. You need your own Google client: a Personal mode cli
    ```
 
 6. Restart the server (**Ctrl+C**, then start it again). It reads `.env` only when it starts.
-7. Open http://127.0.0.1:8000/docs, click **Authorize** if you set `APP_API_KEY`, and run `GET /auth/google/login`. Open the returned `auth_url` (without the quotes) in your browser, choose the same account and allow access. The browser shows `"connected": true`.
+7. In the dashboard, open **Gmail Integration** and click **Connect Gmail**. Choose the same account and allow access.
+
+   Without the dashboard: open http://127.0.0.1:8000/docs, click **Authorize** if you set `APP_API_KEY`, and run `GET /auth/google/login`. Open the returned `auth_url` (without the quotes) in your browser, choose the same account and allow access. The browser shows `"connected": true`.
 
    On Windows you can do this step from a second terminal instead, in `email-classifier` with the virtual environment active:
 
@@ -87,7 +89,7 @@ Finish Setup and Run first. You need your own Google client: a Personal mode cli
 
 Sync sends each new email to the LLM and saves it, including its text, in your database. For attachments, only the name, type and size are saved and shown to the LLM; the files stay in Gmail. With `gemini` or `groq`, the content goes to their servers. `POST /gmail/sync` only looks at the newest `limit` inbox emails; automatic sync picks up the rest.
 
-The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
+The refresh token is saved encrypted in your database. **Disconnect** on the Gmail Integration page deletes it and removes the app's access. You can also do that in your [Google Account connections](https://myaccount.google.com/connections).
 
 ## Dashboard
 
@@ -105,6 +107,8 @@ A React web app for an overview of your inbox, and for reading, searching and co
 3. Open http://localhost:8000/app and sign in with your `APP_API_KEY`. The browser keeps a 7-day session cookie, not the key. Without an `APP_API_KEY`, there is no sign-in.
 
 Changing a category keeps the model's prediction next to yours. Reclassifying with Gemini or Groq sends the email to their servers, and the dashboard says so before you confirm.
+
+The Settings pages change the default provider, automatic sync, the review limit and the Gmail connection. Values saved there are stored in the database and replace `LLM_PROVIDER`, `SYNC_INTERVAL_MINUTES` and `REVIEW_THRESHOLD` from `.env`. They apply without a restart. API keys stay in `.env`.
 
 To work on the frontend, keep the server running and use `npm run dev` in `frontend`, then open http://localhost:5173/app/.
 
