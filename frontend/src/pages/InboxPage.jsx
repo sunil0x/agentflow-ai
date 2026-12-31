@@ -1,37 +1,25 @@
-import { ChevronLeft, ChevronRight, MailOpen, RefreshCw } from 'lucide-react'
-import { useParams, useSearchParams } from 'react-router'
-import { useEmails, useSync } from '../api/hooks'
-import { Button, IconButton } from '../components/Button'
+import { MailOpen } from 'lucide-react'
+import { useParams } from 'react-router'
+import { useEmails } from '../api/hooks'
+import { Pager } from '../components/Pager'
 import { Select } from '../components/Select'
-import { EmptyState, InlineError } from '../components/States'
+import { EmptyState } from '../components/States'
+import { SyncControl } from '../components/SyncControl'
 import { EmailDetail } from '../inbox/EmailDetail'
 import { EmailList } from '../inbox/EmailList'
 import { CATEGORIES, PRIORITIES } from '../lib/folders'
-import { capitalize } from '../lib/format'
+import { optionsFor, useUrlFilters } from '../lib/useUrlFilters'
 
 const PAGE_SIZE = 25
-
-const optionsFor = (all, values) => [
-  { value: '', label: all },
-  ...values.map((value) => ({ value, label: capitalize(value) })),
-]
 const CATEGORY_OPTIONS = optionsFor('All categories', CATEGORIES)
 const PRIORITY_OPTIONS = optionsFor('Any priority', PRIORITIES)
 
-function syncMessage({ classified, failed, stopped }) {
-  const parts = [classified.length ? `${classified.length} new classified` : 'No new emails']
-  if (failed) parts.push(`${failed} failed, will retry`)
-  if (stopped) parts.push(`stopped: ${stopped}`)
-  return parts.join(' · ')
-}
-
 export function InboxPage({ folder }) {
   const { emailId } = useParams()
-  const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1)
-  const search = params.get('q') ?? ''
-  const category = CATEGORIES.find((value) => value === params.get('category')) ?? ''
-  const priority = PRIORITIES.find((value) => value === params.get('priority')) ?? ''
+  const filters = useUrlFilters()
+  const { page, search } = filters
+  const category = filters.get('category', CATEGORIES)
+  const priority = filters.get('priority', PRIORITIES)
 
   const emails = useEmails({
     category,
@@ -41,19 +29,6 @@ export function InboxPage({ folder }) {
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
   })
-  const sync = useSync()
-
-  const setParam = (name, value) => {
-    const next = new URLSearchParams(params)
-    if (name !== 'page') next.delete('page')
-    if (value) next.set(name, value)
-    else next.delete(name)
-    setParams(next)
-  }
-
-  const total = emails.data?.total ?? 0
-  const first = (page - 1) * PAGE_SIZE + 1
-  const last = Math.min(page * PAGE_SIZE, total)
 
   return (
     <div className="flex h-full">
@@ -61,35 +36,22 @@ export function InboxPage({ folder }) {
         aria-label="Email list"
         className={`flex w-full flex-col border-r border-line bg-surface lg:w-[400px] lg:shrink-0 ${emailId ? 'max-lg:hidden' : ''}`}
       >
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 pt-2.5 pb-1.5">
           {!folder.filter.category && (
             <Select
               label="Category"
               options={CATEGORY_OPTIONS}
               value={category}
-              onChange={(event) => setParam('category', event.target.value)}
+              onChange={(event) => filters.set('category', event.target.value)}
             />
           )}
           <Select
             label="Priority"
             options={PRIORITY_OPTIONS}
             value={priority}
-            onChange={(event) => setParam('priority', event.target.value)}
+            onChange={(event) => filters.set('priority', event.target.value)}
           />
-          <Button
-            icon={RefreshCw}
-            busy={sync.isPending}
-            onClick={() => sync.mutate()}
-            title="Classify the newest inbox emails that are not here yet"
-            className="ml-auto"
-          >
-            {sync.isPending ? 'Syncing' : 'Sync now'}
-          </Button>
-          {(sync.isError || sync.isSuccess) && (
-            <div role="status" className="w-full text-[13px] text-muted">
-              {sync.isError ? <InlineError error={sync.error} /> : syncMessage(sync.data)}
-            </div>
-          )}
+          <SyncControl />
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -101,25 +63,12 @@ export function InboxPage({ folder }) {
           />
         </div>
 
-        {total > 0 && (
-          <div className="flex h-11 shrink-0 items-center justify-between border-t border-line px-3 text-[13px] text-muted tabular-nums">
-            <span>{first <= last ? `${first}–${last} of ${total}` : `${total} in total`}</span>
-            <span className="flex">
-              <IconButton
-                icon={ChevronLeft}
-                label="Previous page"
-                disabled={page === 1}
-                onClick={() => setParam('page', page > 2 ? String(page - 1) : '')}
-              />
-              <IconButton
-                icon={ChevronRight}
-                label="Next page"
-                disabled={last >= total}
-                onClick={() => setParam('page', String(page + 1))}
-              />
-            </span>
-          </div>
-        )}
+        <Pager
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={emails.data?.total}
+          onChange={filters.setPage}
+        />
       </section>
 
       <section

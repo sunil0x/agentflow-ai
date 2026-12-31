@@ -7,7 +7,7 @@ import { Button, IconButton } from '../components/Button'
 import { Select } from '../components/Select'
 import { ErrorState, InlineError, Skeleton } from '../components/States'
 import { CATEGORIES } from '../lib/folders'
-import { capitalize, fileSize, fullDate, percent } from '../lib/format'
+import { capitalize, fileSize, fullDate, percent, seconds } from '../lib/format'
 import { ReclassifyDialog } from './ReclassifyDialog'
 
 const CATEGORY_OPTIONS = CATEGORIES.map((value) => ({ value, label: capitalize(value) }))
@@ -119,7 +119,7 @@ export function EmailDetail({ id, folder }) {
             </Fact>
             <Fact label="Classified">{fullDate(data.classified_at)}</Fact>
             <Fact label="Processing time">
-              {data.latency_ms === null ? 'Not recorded' : `${(data.latency_ms / 1000).toFixed(1)} s`}
+              {seconds(data.latency_ms)}
             </Fact>
           </dl>
           {data.corrected_category && (

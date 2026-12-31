@@ -1,16 +1,20 @@
 import { LogOut, Menu, PanelLeft, Search, User, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { useGmailStatus, useSignOut } from '../api/hooks'
+import { useSignOut, useSyncStatus } from '../api/hooks'
 import { IconButton } from '../components/Button'
-import { FOLDERS } from '../lib/folders'
+import { NAVIGATION } from '../lib/folders'
+
+const PAGES = NAVIGATION.flatMap((group) => group.items)
 
 function SearchBox() {
   const [params] = useSearchParams()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const query = params.get('q') ?? ''
-  const folder = pathname.split('/')[1]
+  const current = pathname.split('/')[1]
+  // Overview has no list of its own, so searching there opens the inbox.
+  const folder = current === 'overview' ? 'inbox' : current
 
   const search = (text) => {
     const next = new URLSearchParams(params)
@@ -124,8 +128,8 @@ function AccountMenu({ email, canSignOut }) {
 
 export function TopBar({ canSignOut, onToggleSidebar, onOpenMenu }) {
   const { pathname } = useLocation()
-  const status = useGmailStatus()
-  const title = FOLDERS.find((folder) => folder.path === pathname.split('/')[1])?.title
+  const status = useSyncStatus()
+  const title = PAGES.find((page) => page.path === pathname.split('/')[1])?.title
 
   useEffect(() => {
     document.title = title ? `${title} · AgentFlow AI` : 'AgentFlow AI'
@@ -140,7 +144,7 @@ export function TopBar({ canSignOut, onToggleSidebar, onOpenMenu }) {
         onClick={onToggleSidebar}
         className="max-md:hidden"
       />
-      <h1 className="text-[15px] font-semibold whitespace-nowrap max-sm:sr-only md:w-32">{title}</h1>
+      <h1 className="text-[15px] font-semibold whitespace-nowrap max-sm:sr-only md:min-w-32">{title}</h1>
       <SearchBox />
       <div className="ml-auto flex items-center gap-3">
         <GmailStatus status={status} />

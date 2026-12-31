@@ -14,6 +14,18 @@ export function shortDate(value) {
 
 export const fullDate = (value) => full.format(new Date(value))
 
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' })
+
+export function relativeTime(value, now) {
+  const minutes = Math.round((new Date(value) - now) / 60_000)
+  if (minutes >= 0) return 'just now'
+  if (minutes > -60) return relative.format(minutes, 'minute')
+  if (minutes > -24 * 60) return relative.format(Math.round(minutes / 60), 'hour')
+  return relative.format(Math.round(minutes / 1440), 'day')
+}
+
+export const seconds = (ms) => (ms === null ? 'Not recorded' : `${(ms / 1000).toFixed(1)} s`)
+
 /** "Ram Rai <ram@example.com>" becomes "Ram Rai". */
 export function senderName(sender) {
   const name = sender.replace(/<[^>]*>\s*$/, '').replace(/^"|"\s*$/g, '').trim()

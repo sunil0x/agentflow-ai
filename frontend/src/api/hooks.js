@@ -53,6 +53,7 @@ function useEmailMutation(id, mutationFn) {
       client.setQueryData(['email', id], email)
       client.invalidateQueries({ queryKey: ['emails'] })
       client.invalidateQueries({ queryKey: ['counts'] })
+      client.invalidateQueries({ queryKey: ['stats'] })
     },
   })
 }
@@ -68,11 +69,18 @@ export const useReclassify = (id) =>
 export const useProviders = () =>
   useQuery({ queryKey: ['providers'], queryFn: () => request('/providers') })
 
-export const useGmailStatus = () =>
+export const useStats = () =>
   useQuery({
-    queryKey: ['gmail-status'],
-    queryFn: () => request('/auth/google/status'),
+    queryKey: ['stats'],
+    queryFn: () => request('/stats'),
     refetchInterval: REFRESH_MS,
+  })
+
+export const useSyncStatus = () =>
+  useQuery({
+    queryKey: ['sync-status'],
+    queryFn: () => request('/gmail/sync-status'),
+    refetchInterval: (query) => (query.state.data?.running ? 5_000 : REFRESH_MS),
   })
 
 export function useSync() {
@@ -82,6 +90,9 @@ export function useSync() {
     onSettled: () => {
       client.invalidateQueries({ queryKey: ['emails'] })
       client.invalidateQueries({ queryKey: ['counts'] })
+      client.invalidateQueries({ queryKey: ['stats'] })
+      // Awaited, so the old sync time never shows after the new result.
+      return client.invalidateQueries({ queryKey: ['sync-status'] })
     },
   })
 }

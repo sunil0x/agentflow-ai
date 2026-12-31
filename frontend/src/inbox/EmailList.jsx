@@ -46,7 +46,7 @@ function emptyText(folder, filtered) {
   if (folder.path === 'review')
     return ['Nothing to review', 'Low-confidence emails and ones you mark for review appear here.']
   if (folder.path === 'inbox')
-    return ['No emails yet', 'Connect Gmail, then use Sync now to classify your newest emails.']
+    return ['No emails yet', 'Connect Gmail, and your newest emails will be classified and shown here.']
   return [`No ${folder.title.toLowerCase()} emails`, 'Classified emails will appear here.']
 }
 

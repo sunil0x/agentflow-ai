@@ -9,7 +9,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: Object.fromEntries(
-      ['/session', '/emails', '/providers', '/gmail', '/auth'].map((path) => [path, backend]),
+      ['/session', '/emails', '/stats', '/providers', '/gmail', '/auth'].map((path) => [
+        path,
+        backend,
+      ]),
     ),
   },
 })

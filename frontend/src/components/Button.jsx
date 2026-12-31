@@ -24,7 +24,7 @@ export function Button({
   )
 }
 
-export function IconButton({ icon: Icon, label, className = '', ...props }) {
+export function IconButton({ icon: Icon, label, spinning = false, className = '', ...props }) {
   return (
     <button
       type="button"
@@ -33,7 +33,7 @@ export function IconButton({ icon: Icon, label, className = '', ...props }) {
       className={`inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-ink disabled:opacity-40 ${className}`}
       {...props}
     >
-      <Icon size={17} aria-hidden />
+      <Icon size={17} className={spinning ? 'animate-spin' : ''} aria-hidden />
     </button>
   )
 }
