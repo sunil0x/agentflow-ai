@@ -112,6 +112,18 @@ The Settings pages change the default provider, automatic sync, the review limit
 
 To work on the frontend, keep the server running and use `npm run dev` in `frontend`, then open http://localhost:5173/app/.
 
+## Run with Docker (optional)
+
+Docker runs the app and the dashboard, so you don't need Python or Node.js. PostgreSQL and Ollama stay on your computer. You need Docker Desktop, a filled-in `.env` and an existing database (Setup steps 2 to 5).
+
+```
+docker compose up -d --build     # build and start; repeat after changing code
+docker compose logs -f           # see the logs
+docker compose down              # stop
+```
+
+Open http://localhost:8000/app. Stop any server you started by hand first: both use port 8000.
+
 ## Choose the LLM
 
 The API uses Ollama by default. To use Gemini or Groq, set `LLM_PROVIDER` and the matching key in `.env`, then restart the server:

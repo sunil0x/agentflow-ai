@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./.env:/app/.env:ro
+    environment:
+      DB_HOST: host.docker.internal
+      OLLAMA_URL: http://host.docker.internal:11434/api/chat
