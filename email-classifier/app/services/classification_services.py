@@ -1,6 +1,8 @@
 import logging
+import time
 
 from app.config import LLM_PROVIDER
+from app.database.emails import get_email, replace_prediction
 from app.database.history import save_classification
 from app.providers.base import LLMProvider, ProviderUnavailableError
 from app.providers.factory import get_provider
@@ -24,6 +26,19 @@ def select_provider(name: str | None) -> LLMProvider:
         raise ProviderUnavailableError(f"{name} is not configured") from error
 
 
+def _analyze(selected: LLMProvider, email: dict) -> dict:
+    """Classify the email and return the prediction's columns."""
+    start = time.perf_counter()
+    analysis = selected.classify(EmailInput(**email))
+    return {
+        **analysis.model_dump(),
+        "review_status": get_review_status(analysis),
+        "provider": selected.name,
+        "model": selected.model,
+        "latency_ms": round((time.perf_counter() - start) * 1000),
+    }
+
+
 def classify_and_save(
     request: ClassifyRequest,
     provider_name: str | None = None,
@@ -31,13 +46,9 @@ def classify_and_save(
 ):
     selected = select_provider(provider_name)
     email = request.model_dump()
-    analysis = selected.classify(EmailInput(**email))
     saved = save_classification(
         **email,
-        **analysis.model_dump(),
-        review_status=get_review_status(analysis),
-        provider=selected.name,
-        model=selected.model,
+        **_analyze(selected, email),
         gmail_message_id=gmail_message_id,
     )
     logger.info(
@@ -48,3 +59,15 @@ def classify_and_save(
         saved["review_status"],
     )
     return saved
+
+
+def reclassify(email_id: int, provider_name: str | None = None):
+    """Classify a saved email again. Return the updated row, or None if missing."""
+    email = get_email(email_id)
+    if email is None:
+        return None
+    selected = select_provider(provider_name)
+    fields = {name: email[name] for name in EmailInput.model_fields}
+    updated = replace_prediction(email_id, **_analyze(selected, fields))
+    logger.info("reclassified id=%s with %s", email_id, selected.name)
+    return updated

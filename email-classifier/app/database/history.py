@@ -21,22 +21,25 @@ def save_classification(
     gmail_message_id=None,
     attachments=(),
     received_at=None,
+    latency_ms=None,
 ):
     sql = """
         INSERT INTO classifications (
             sender, recipient, subject, date, body,
             category, priority, confidence, summary, suggested_reply,
             review_status, provider, model, gmail_message_id, attachments,
-            received_at
+            received_at, latency_ms
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        VALUES (
+            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+        )
         RETURNING *
     """
     params = (
         sender, recipient, subject, date, body,
         category, priority, confidence, summary, suggested_reply,
         review_status, provider, model, gmail_message_id, Jsonb(list(attachments)),
-        received_at,
+        received_at, latency_ms,
     )
     with get_connection() as conn:
         row = conn.execute(sql, params).fetchone()

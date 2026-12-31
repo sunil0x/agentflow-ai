@@ -1,0 +1,81 @@
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, model_validator
+
+from app.schema.classification import ProviderName
+from app.schema.email import Attachment
+
+Category = Literal["work", "personal", "promotional", "spam"]
+Priority = Literal["high", "medium", "low"]
+ReviewStatus = Literal["accepted", "need_review"]
+
+
+class EmailSummary(BaseModel):
+    id: int
+    sender: str
+    subject: str
+    preview: str
+    received_at: datetime | None
+    classified_at: datetime
+    label: Category
+    corrected_category: Category | None
+    priority: Priority
+    confidence: float
+    review_status: ReviewStatus
+    attachments: list[Attachment]
+
+
+class EmailPage(BaseModel):
+    items: list[EmailSummary]
+    total: int
+
+
+class EmailDetail(BaseModel):
+    id: int
+    sender: str
+    recipient: str
+    subject: str
+    body: str
+    received_at: datetime | None
+    classified_at: datetime
+    label: Category
+    category: Category
+    corrected_category: Category | None
+    priority: Priority
+    confidence: float
+    summary: str
+    suggested_reply: str
+    review_status: ReviewStatus
+    provider: str
+    model: str
+    latency_ms: int | None
+    attachments: list[Attachment]
+
+
+class EmailCounts(BaseModel):
+    total: int
+    work: int
+    personal: int
+    promotional: int
+    spam: int
+    need_review: int
+
+
+class EmailUpdate(BaseModel):
+    category: Category | None = None
+    review_status: ReviewStatus | None = None
+
+    @model_validator(mode="after")
+    def exactly_one_change(self):
+        if (self.category is None) == (self.review_status is None):
+            raise ValueError("send either category or review_status")
+        return self
+
+
+class ProviderInfo(BaseModel):
+    name: ProviderName
+    model: str
+    configured: bool
+    is_default: bool
+    is_local: bool

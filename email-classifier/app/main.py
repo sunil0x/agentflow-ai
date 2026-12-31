@@ -7,10 +7,13 @@ from fastapi import FastAPI,Depends
 from fastapi.responses import JSONResponse
 
 from app.api.classify import router as classify_router
+from app.api.emails import router as emails_router
 from app.api.gmail import messages_router as gmail_messages_router
 from app.api.gmail import router as gmail_router
 from app.api.health import router as health_router
+from app.api.session import router as session_router
 from app.config import LOG_LEVEL, SYNC_INTERVAL_MINUTES
+from app.dashboard import DIST, Dashboard
 
 from app.security.access import require_api_key
 from app.services.auto_sync import start_auto_sync
@@ -35,6 +38,10 @@ app.include_router(health_router)
 app.include_router(classify_router, dependencies=[Depends(require_api_key)])
 app.include_router(gmail_router)
 app.include_router(gmail_messages_router, dependencies=[Depends(require_api_key)])
+app.include_router(session_router)
+app.include_router(emails_router, dependencies=[Depends(require_api_key)])
+if DIST.is_dir():
+    app.mount("/app", Dashboard(directory=DIST, html=True))
 
 
 @app.middleware("http")
