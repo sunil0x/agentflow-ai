@@ -12,11 +12,12 @@ from app.api.gmail import messages_router as gmail_messages_router
 from app.api.gmail import router as gmail_router
 from app.api.health import router as health_router
 from app.api.session import router as session_router
-from app.config import LOG_LEVEL, SYNC_INTERVAL_MINUTES
+from app.api.settings import router as settings_router
+from app.config import LOG_LEVEL
 from app.dashboard import DIST, Dashboard
 
 from app.security.access import require_api_key
-from app.services.auto_sync import start_auto_sync
+from app.services.auto_sync import AutoSync
 
 # LOG_LEVEL applies to our code only. Third-party libraries stay at WARNING,
 # because their debug logs include request bodies, and so email content.
@@ -27,10 +28,10 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app):
-    stop = start_auto_sync(SYNC_INTERVAL_MINUTES) if SYNC_INTERVAL_MINUTES else None
+    app.state.auto_sync = AutoSync()
+    app.state.auto_sync.start()
     yield
-    if stop:
-        stop.set()
+    app.state.auto_sync.stop()
 
 
 app = FastAPI(title="AgentFlow AI", version="0.1.0", lifespan=lifespan)
@@ -40,6 +41,7 @@ app.include_router(gmail_router)
 app.include_router(gmail_messages_router, dependencies=[Depends(require_api_key)])
 app.include_router(session_router)
 app.include_router(emails_router, dependencies=[Depends(require_api_key)])
+app.include_router(settings_router, dependencies=[Depends(require_api_key)])
 if DIST.is_dir():
     app.mount("/app", Dashboard(directory=DIST, html=True))
 

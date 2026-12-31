@@ -29,7 +29,15 @@ from fastapi.testclient import TestClient
 from app.api import classify as classify_api
 from app.main import app
 from app.schema.email import EmailAnalysis
-from app.services import classification_services
+from app.services import app_settings, classification_services
+
+
+@pytest.fixture(autouse=True)
+def saved_settings(monkeypatch):
+    saved = {}
+    monkeypatch.setattr(app_settings, "load_settings", lambda: saved)
+    monkeypatch.setattr(app_settings, "save_settings", saved.update)
+    return saved
 
 
 @pytest.fixture

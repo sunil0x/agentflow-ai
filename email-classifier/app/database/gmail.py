@@ -34,6 +34,11 @@ def get_account():
         return conn.execute(sql).fetchone()
 
 
+def delete_account() -> None:
+    with get_connection() as conn:
+        conn.execute("DELETE FROM gmail_accounts")
+
+
 def save_sync_result(error: str | None) -> None:
     """Remember how the latest sync ended. After an error, the last good time stays."""
     sql = """

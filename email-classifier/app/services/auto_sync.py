@@ -3,31 +3,52 @@
 import logging
 import threading
 
+from app.services.app_settings import get_settings
 from app.services.gmail_sync import SYNC_ERRORS, SyncInProgressError, catch_up
 
 logger = logging.getLogger(__name__)
 
+RETRY_SECONDS = 60
 
-def run_periodically(stop: threading.Event, interval_seconds: float) -> None:
-    """Sync now, then after every interval, until `stop` is set."""
-    while not stop.is_set():
+
+class AutoSync:
+    def __init__(self):
+        self._wake = threading.Event()
+        self._stopping = False
+
+    def start(self) -> None:
+        # A daemon thread never delays server shutdown.
+        threading.Thread(target=self.run, name="auto-sync", daemon=True).start()
+
+    def stop(self) -> None:
+        self._stopping = True
+        self._wake.set()
+
+    def wake(self) -> None:
+        """Read the settings again now, instead of after the current wait."""
+        self._wake.set()
+
+    def run(self) -> None:
+        while True:
+            # Cleared first, so a change made during a sync is not missed.
+            self._wake.clear()
+            if self._stopping:
+                return
+            self._wake.wait(self.run_once())
+
+    def run_once(self) -> float | None:
+        """Sync if it is turned on. Return the seconds to wait, or None if it is off."""
+        try:
+            minutes = get_settings().sync_interval_minutes
+        except Exception as error:
+            logger.warning("automatic sync can't read settings: %s", type(error).__name__)
+            return RETRY_SECONDS
+        if minutes is None:
+            return None
         try:
             catch_up()
         except (*SYNC_ERRORS, SyncInProgressError) as error:
             logger.warning("automatic sync skipped: %s", error)
         except Exception as error:  # one failure must not end automatic sync
             logger.error("automatic sync failed: %s", type(error).__name__)
-        stop.wait(interval_seconds)
-
-
-def start_auto_sync(interval_minutes: float) -> threading.Event:
-    """Start syncing in the background. Set the returned event to stop."""
-    stop = threading.Event()
-    threading.Thread(
-        target=run_periodically,
-        args=(stop, interval_minutes * 60),
-        name="auto-sync",
-        daemon=True,  # never delays server shutdown
-    ).start()
-    logger.info("automatic sync every %g minutes", interval_minutes)
-    return stop
+        return minutes * 60

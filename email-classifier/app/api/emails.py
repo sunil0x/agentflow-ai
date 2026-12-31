@@ -2,10 +2,8 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Path, Query
 
-from app import config
 from app.database import emails
 from app.providers.base import ProviderResponseError, ProviderUnavailableError
-from app.providers.factory import PROVIDERS
 from app.schema.classification import ProviderName
 from app.schema.dashboard import (
     Category,
@@ -14,7 +12,6 @@ from app.schema.dashboard import (
     EmailPage,
     EmailUpdate,
     Priority,
-    ProviderInfo,
     ReviewStatus,
     UsageStats,
 )
@@ -86,22 +83,3 @@ def reclassify(email_id: int = EmailId, provider: ProviderName | None = None):
         raise HTTPException(503, str(error))
     except ProviderResponseError as error:
         raise HTTPException(502, str(error))
-
-
-@router.get("/providers", response_model=list[ProviderInfo])
-def providers():
-    configured = {
-        "ollama": True,
-        "gemini": bool(config.GEMINI_API_KEY),
-        "groq": bool(config.GROQ_API_KEY),
-    }
-    return [
-        {
-            "name": name,
-            "model": provider.model,
-            "configured": configured[name],
-            "is_default": name == config.LLM_PROVIDER,
-            "is_local": name == "ollama",
-        }
-        for name, provider in PROVIDERS.items()
-    ]

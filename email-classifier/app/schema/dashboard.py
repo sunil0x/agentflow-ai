@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.schema.classification import ProviderName
 from app.schema.email import Attachment
@@ -104,3 +104,29 @@ class ProviderInfo(BaseModel):
     configured: bool
     is_default: bool
     is_local: bool
+
+
+class ProviderStatus(BaseModel):
+    name: ProviderName
+    status: Literal["ready", "error", "not_configured"]
+    detail: str | None
+
+
+class AppSettings(BaseModel):
+    default_provider: ProviderName
+    sync_interval_minutes: float | None  # None means automatic sync is off
+    review_threshold: float
+
+
+class AppSettingsUpdate(BaseModel):
+    """Only the fields that are sent are changed."""
+
+    default_provider: ProviderName = "ollama"
+    sync_interval_minutes: float | None = Field(None, ge=1, le=1440)
+    review_threshold: float = Field(0.8, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def at_least_one_change(self):
+        if not self.model_fields_set:
+            raise ValueError("send at least one setting")
+        return self

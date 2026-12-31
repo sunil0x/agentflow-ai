@@ -1,17 +1,20 @@
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import RedirectResponse
 
-from app import config
 from app.database.gmail import get_account
 from app.providers.base import ProviderUnavailableError
 from app.schema.classification import GmailMessage, ProviderName, SyncResult
 from app.schema.dashboard import SyncStatus
 from app.security.access import require_api_key
+from app.services.app_settings import get_settings
 from app.services.gmail_auth import (
+    DASHBOARD_PREFIX,
     GmailLoginError,
     GmailNotConfiguredError,
     GoogleRequestError,
+    disconnect,
     finish_login,
     start_login,
 )
@@ -24,6 +27,8 @@ from app.services.gmail_sync import SyncInProgressError, is_syncing, sync_inbox
 
 router = APIRouter(prefix="/auth/google", tags=["gmail"])
 messages_router = APIRouter(prefix="/gmail", tags=["gmail"])
+
+GMAIL_PAGE = "/app/settings/gmail"
 
 
 @contextmanager
@@ -59,14 +64,14 @@ def sync_status():
         "running": is_syncing(),
         "last_sync_at": account and account["last_sync_at"],
         "last_error": account and account["last_sync_error"],
-        "interval_minutes": config.SYNC_INTERVAL_MINUTES,
+        "interval_minutes": get_settings().sync_interval_minutes,
     }
 
 
 @router.get("/login", dependencies=[Depends(require_api_key)])
-def login():
+def login(from_dashboard: bool = False):
     try:
-        return {"auth_url": start_login()}
+        return {"auth_url": start_login(from_dashboard)}
     except GmailNotConfiguredError as error:
         raise HTTPException(503, str(error))
 
@@ -75,6 +80,19 @@ def login():
 # The one-time state value protects this route instead.
 @router.get("/callback")
 def callback(state: str, code: str | None = None):
+    try:
+        result = _finish_callback(state, code)
+    except HTTPException as error:
+        if not state.startswith(DASHBOARD_PREFIX):
+            raise
+        outcome = {400: "expired" if code else "cancelled"}.get(error.status_code, "failed")
+        return RedirectResponse(f"{GMAIL_PAGE}?gmail={outcome}", 303)
+    if state.startswith(DASHBOARD_PREFIX):
+        return RedirectResponse(f"{GMAIL_PAGE}?gmail=connected", 303)
+    return result
+
+
+def _finish_callback(state: str, code: str | None):
     if code is None:
         raise HTTPException(400, "Google sign-in was cancelled")
     try:
@@ -85,6 +103,11 @@ def callback(state: str, code: str | None = None):
         raise HTTPException(400, str(error))
     except GoogleRequestError as error:
         raise HTTPException(502, str(error))
+
+
+@router.delete("", dependencies=[Depends(require_api_key)])
+def disconnect_gmail():
+    return {"revoked": disconnect()}
 
 
 @router.get("/status", dependencies=[Depends(require_api_key)])

@@ -8,6 +8,7 @@ from app.providers.base import LLMProvider, ProviderUnavailableError
 from app.providers.factory import get_provider
 from app.schema.classification import ClassifyRequest
 from app.schema.email import EmailInput
+from app.services.app_settings import get_settings
 from app.services.review import get_review_status
 
 # Created at import so a wrong LLM_PROVIDER stops the app at startup.
@@ -17,8 +18,9 @@ logger = logging.getLogger(__name__)
 
 
 def select_provider(name: str | None) -> LLMProvider:
-    """Return the default provider, or the requested one."""
-    if name is None or name == provider.name:
+    """Return the requested provider, or the default one from the settings."""
+    name = name or get_settings().default_provider
+    if name == provider.name:
         return provider
     try:
         return get_provider(name)
@@ -32,7 +34,7 @@ def _analyze(selected: LLMProvider, email: dict) -> dict:
     analysis = selected.classify(EmailInput(**email))
     return {
         **analysis.model_dump(),
-        "review_status": get_review_status(analysis),
+        "review_status": get_review_status(analysis, get_settings().review_threshold),
         "provider": selected.name,
         "model": selected.model,
         "latency_ms": round((time.perf_counter() - start) * 1000),

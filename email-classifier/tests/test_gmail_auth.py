@@ -65,6 +65,22 @@ def test_callback_rejects_forged_or_cancelled_logins(saved, google, params):
     assert saved == []
 
 
+def test_sign_in_from_the_dashboard_returns_there(saved, google):
+    client = TestClient(app, follow_redirects=False)
+
+    def finish(**extra):
+        url = client.get("/auth/google/login?from_dashboard=true").json()["auth_url"]
+        state = parse_qs(urlparse(url).query)["state"][0]
+        response = client.get("/auth/google/callback", params={"state": state, **extra})
+        return response.headers["location"]
+
+    assert finish(code="abc") == "/app/settings/gmail?gmail=connected"
+    assert finish() == "/app/settings/gmail?gmail=cancelled"
+    google.side_effect = OAuth2Error()
+    assert finish(code="abc") == "/app/settings/gmail?gmail=failed"
+    assert len(saved) == 1
+
+
 def test_google_failure_saves_nothing(saved, google):
     google.side_effect = OAuth2Error()
     client = TestClient(app)

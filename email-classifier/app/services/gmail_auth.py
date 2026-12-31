@@ -1,19 +1,22 @@
 import logging
+import secrets
 
 import requests
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from google.auth.exceptions import GoogleAuthError
 from google_auth_oauthlib.flow import Flow
 from oauthlib.oauth2 import OAuth2Error
 
 from app import config
-from app.database.gmail import save_account
+from app.database.gmail import delete_account, get_account, save_account
 
 logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
+REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+DASHBOARD_PREFIX = "dashboard."
 
 
 class GmailNotConfiguredError(Exception):
@@ -45,7 +48,7 @@ def get_cipher() -> Fernet:
         raise GmailNotConfiguredError("TOKEN_ENCRYPTION_KEY is missing or invalid") from None
 
 
-def start_login() -> str:
+def start_login(from_dashboard: bool = False) -> str:
     """Return the Google page where the user allows read access."""
     get_cipher()  # fail now rather than after the user has signed in
     client = {
@@ -57,8 +60,14 @@ def start_login() -> str:
     flow = Flow.from_client_config(
         {"web": client}, scopes=SCOPES, redirect_uri=config.GOOGLE_REDIRECT_URI
     )
+    # The prefix only decides which page the user returns to.
+    prefix = DASHBOARD_PREFIX if from_dashboard else ""
     # "offline" and "consent" make Google send a refresh token every time.
-    url, state = flow.authorization_url(access_type="offline", prompt="consent")
+    url, state = flow.authorization_url(
+        access_type="offline",
+        prompt="consent",
+        state=prefix + secrets.token_urlsafe(32),
+    )
     _pending.clear()
     _pending[state] = flow
     return url
@@ -88,3 +97,21 @@ def finish_login(state: str, code: str) -> str:
     save_account(email, cipher.encrypt(refresh_token.encode()))
     logger.info("gmail account connected")
     return email
+
+
+def disconnect() -> bool:
+    """Delete the saved token. Return whether Google confirmed that it is revoked."""
+    account = get_account()
+    if account is None:
+        return True
+    revoked = False
+    try:
+        token = get_cipher().decrypt(bytes(account["refresh_token"])).decode()
+        response = requests.post(REVOKE_URL, data={"token": token}, timeout=15)
+        # Google answers 400 when the token was already revoked.
+        revoked = response.status_code in (200, 400)
+    except (GmailNotConfiguredError, InvalidToken, requests.RequestException) as error:
+        logger.warning("gmail token not revoked: %s", type(error).__name__)
+    delete_account()
+    logger.info("gmail account disconnected (revoked=%s)", revoked)
+    return revoked
