@@ -31,6 +31,16 @@ def inbox(monkeypatch, database):
     monkeypatch.setattr(gmail_sync, "list_messages", list_messages)
 
 
+@pytest.fixture(autouse=True)
+def sync_log(monkeypatch):
+    log = {"results": [], "failures": []}
+    monkeypatch.setattr(gmail_sync, "save_sync_result", log["results"].append)
+    monkeypatch.setattr(
+        gmail_sync, "record_failure", lambda *failure: log["failures"].append(failure)
+    )
+    return log
+
+
 def sync(client):
     return client.post("/gmail/sync")
 
@@ -49,31 +59,36 @@ def test_each_email_is_classified_only_once(client, inbox, database, llm):
     assert llm.call_count == 2
 
 
-def test_a_bad_answer_is_counted_and_retried_next_time(client, inbox, llm):
+def test_a_bad_answer_is_counted_and_retried_next_time(client, inbox, llm, sync_log):
     good = llm.return_value
     llm.side_effect = [ProviderResponseError("bad"), good]
 
     first = sync(client)
 
     assert (first.json()["failed"], subjects(first)) == (1, ["new"])
+    assert sync_log == {"results": [None], "failures": [("old", "ollama", "bad")]}
     llm.side_effect = None
     assert subjects(sync(client)) == ["old"]
 
 
-def test_an_unavailable_llm_stops_the_sync_and_keeps_what_was_done(client, inbox, database, llm):
+def test_an_unavailable_llm_stops_the_sync_and_keeps_what_was_done(
+    client, inbox, database, llm, sync_log
+):
     llm.side_effect = [llm.return_value, ProviderUnavailableError("ollama is unavailable")]
 
     response = sync(client)
 
     assert subjects(response) == ["old"]
     assert response.json()["stopped"] == "ollama is unavailable"
+    assert sync_log["results"] == ["ollama is unavailable"]
     assert len(database) == 1
 
 
-def test_an_llm_that_is_down_from_the_start_is_an_error(client, inbox, database, llm):
+def test_an_llm_that_is_down_from_the_start_is_an_error(client, inbox, database, llm, sync_log):
     llm.side_effect = ProviderUnavailableError("ollama is unavailable")
 
     assert sync(client).status_code == 503
+    assert sync_log["results"] == ["ollama is unavailable"]
     assert database == []
 
 

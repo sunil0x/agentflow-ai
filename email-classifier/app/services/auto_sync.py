@@ -3,22 +3,9 @@
 import logging
 import threading
 
-from app.providers.base import ProviderUnavailableError
-from app.services.gmail_auth import GmailNotConfiguredError, GoogleRequestError
-from app.services.gmail_reader import GmailNotConnectedError, GmailUnavailableError
-from app.services.gmail_sync import SyncInProgressError, catch_up
+from app.services.gmail_sync import SYNC_ERRORS, SyncInProgressError, catch_up
 
 logger = logging.getLogger(__name__)
-
-# Their messages are written by us and hold no email content.
-EXPECTED_ERRORS = (
-    GmailNotConfiguredError,
-    GmailNotConnectedError,
-    GmailUnavailableError,
-    GoogleRequestError,
-    ProviderUnavailableError,
-    SyncInProgressError,
-)
 
 
 def run_periodically(stop: threading.Event, interval_seconds: float) -> None:
@@ -26,7 +13,7 @@ def run_periodically(stop: threading.Event, interval_seconds: float) -> None:
     while not stop.is_set():
         try:
             catch_up()
-        except EXPECTED_ERRORS as error:
+        except (*SYNC_ERRORS, SyncInProgressError) as error:
             logger.warning("automatic sync skipped: %s", error)
         except Exception as error:  # one failure must not end automatic sync
             logger.error("automatic sync failed: %s", type(error).__name__)

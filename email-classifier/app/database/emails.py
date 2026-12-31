@@ -10,7 +10,7 @@ COLUMNS = """
 """
 
 
-def _filters(category, priority, review_status, search):
+def _filters(category, priority, review_status, provider, search):
     conditions, params = [], []
     if category:
         conditions.append("COALESCE(corrected_category, category) = %s")
@@ -21,6 +21,9 @@ def _filters(category, priority, review_status, search):
     if review_status:
         conditions.append("review_status = %s")
         params.append(review_status)
+    if provider:
+        conditions.append("provider = %s")
+        params.append(provider)
     if search:
         # Escaped so that % and _ are searched for literally.
         escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -30,11 +33,25 @@ def _filters(category, priority, review_status, search):
     return where, params
 
 
+SORTS = {
+    "received": "COALESCE(received_at, created_at)",
+    "classified": "COALESCE(reclassified_at, created_at)",
+}
+
+
 def search_emails(
-    *, category=None, priority=None, review_status=None, search=None, limit=25, offset=0
+    *,
+    category=None,
+    priority=None,
+    review_status=None,
+    provider=None,
+    search=None,
+    sort="received",
+    limit=25,
+    offset=0,
 ):
     """Return one page of emails, newest first, and the total number of matches."""
-    where, params = _filters(category, priority, review_status, search)
+    where, params = _filters(category, priority, review_status, provider, search)
     with get_connection() as conn:
         total = conn.execute(
             f"SELECT count(*) AS total FROM classifications {where}", params
@@ -42,7 +59,7 @@ def search_emails(
         rows = conn.execute(
             f"""
             SELECT {COLUMNS}, left(body, 200) AS preview FROM classifications {where}
-            ORDER BY COALESCE(received_at, created_at) DESC, id DESC
+            ORDER BY {SORTS[sort]} DESC, id DESC
             LIMIT %s OFFSET %s
             """,
             [*params, limit, offset],
@@ -66,6 +83,30 @@ def count_emails():
     """
     with get_connection() as conn:
         return conn.execute(sql).fetchone()
+
+
+def usage_stats():
+    """Return emails per provider and model, and how many emails still fail."""
+    usage_sql = """
+        SELECT provider, model, count(*) AS emails,
+            round(avg(latency_ms))::int AS average_latency_ms
+        FROM classifications
+        GROUP BY provider, model
+        ORDER BY emails DESC, provider, model
+    """
+    # A failed email that was classified later is no longer a failure.
+    failed_sql = """
+        SELECT count(*) AS failed FROM classification_failures AS f
+        WHERE NOT EXISTS (
+            SELECT 1 FROM classifications AS c
+            WHERE c.gmail_message_id = f.gmail_message_id
+        )
+    """
+    with get_connection() as conn:
+        return {
+            "usage": conn.execute(usage_sql).fetchall(),
+            "failed": conn.execute(failed_sql).fetchone()["failed"],
+        }
 
 
 def get_email(email_id):

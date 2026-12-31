@@ -4,14 +4,33 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 
-from app.database.gmail import get_account, save_synced_at
+from app.database.gmail import (
+    get_account,
+    record_failure,
+    save_sync_result,
+    save_synced_at,
+)
 from app.database.history import classified_gmail_ids
 from app.providers.base import ProviderResponseError, ProviderUnavailableError
 from app.schema.classification import ClassifyRequest
 from app.services.classification_services import classify_and_save, select_provider
-from app.services.gmail_reader import list_messages
+from app.services.gmail_auth import GmailNotConfiguredError, GoogleRequestError
+from app.services.gmail_reader import (
+    GmailNotConnectedError,
+    GmailUnavailableError,
+    list_messages,
+)
 
 logger = logging.getLogger(__name__)
+
+# Their messages are written by us and hold no email content.
+SYNC_ERRORS = (
+    GmailNotConfiguredError,
+    GmailNotConnectedError,
+    GmailUnavailableError,
+    GoogleRequestError,
+    ProviderUnavailableError,
+)
 
 # The first automatic sync has no earlier one to continue from.
 FIRST_RUN_LIMIT = 50
@@ -33,9 +52,18 @@ def sync_inbox(
     if not _lock.acquire(blocking=False):
         raise SyncInProgressError("a sync is already running")
     try:
-        return _sync(limit, provider_name, since)
+        result = _sync(limit, provider_name, since)
+        save_sync_result(result["stopped"])
+        return result
+    except SYNC_ERRORS as error:
+        save_sync_result(str(error))
+        raise
     finally:
         _lock.release()
+
+
+def is_syncing() -> bool:
+    return _lock.locked()
 
 
 def catch_up() -> None:
@@ -67,8 +95,9 @@ def _sync(limit: int, provider_name: str | None, since: datetime | None) -> dict
         try:
             request = ClassifyRequest.model_validate(message)
             classified.append(classify_and_save(request, provider.name, message_id))
-        except ProviderResponseError:
+        except ProviderResponseError as error:
             failed += 1  # not saved, so the next sync tries it again
+            record_failure(message_id, provider.name, str(error))
         except ProviderUnavailableError as error:
             if not classified:
                 raise

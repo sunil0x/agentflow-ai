@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Path, Query
 
 from app import config
@@ -14,6 +16,7 @@ from app.schema.dashboard import (
     Priority,
     ProviderInfo,
     ReviewStatus,
+    UsageStats,
 )
 from app.services import classification_services
 
@@ -34,7 +37,9 @@ def list_emails(
     category: Category | None = None,
     priority: Priority | None = None,
     review_status: ReviewStatus | None = None,
+    provider: ProviderName | None = None,
     q: str = Query("", max_length=200, pattern="^[^\x00]*$"),
+    sort: Literal["received", "classified"] = "received",
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0, le=MAX_BIGINT),
 ):
@@ -42,11 +47,18 @@ def list_emails(
         category=category,
         priority=priority,
         review_status=review_status,
+        provider=provider,
         search=q.strip(),
+        sort=sort,
         limit=limit,
         offset=offset,
     )
     return {"items": items, "total": total}
+
+
+@router.get("/stats", response_model=UsageStats)
+def stats():
+    return emails.usage_stats()
 
 
 @router.get("/emails/counts", response_model=EmailCounts)

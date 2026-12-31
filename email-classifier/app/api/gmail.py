@@ -2,9 +2,11 @@ from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app import config
 from app.database.gmail import get_account
 from app.providers.base import ProviderUnavailableError
 from app.schema.classification import GmailMessage, ProviderName, SyncResult
+from app.schema.dashboard import SyncStatus
 from app.security.access import require_api_key
 from app.services.gmail_auth import (
     GmailLoginError,
@@ -18,7 +20,7 @@ from app.services.gmail_reader import (
     GmailUnavailableError,
     list_messages,
 )
-from app.services.gmail_sync import SyncInProgressError, sync_inbox
+from app.services.gmail_sync import SyncInProgressError, is_syncing, sync_inbox
 
 router = APIRouter(prefix="/auth/google", tags=["gmail"])
 messages_router = APIRouter(prefix="/gmail", tags=["gmail"])
@@ -46,6 +48,19 @@ def messages(limit: int = Query(5, ge=1, le=20)):
 def sync(limit: int = Query(10, ge=1, le=50), provider: ProviderName | None = None):
     with inbox_errors():
         return sync_inbox(limit, provider)
+
+
+@messages_router.get("/sync-status", response_model=SyncStatus)
+def sync_status():
+    account = get_account()
+    return {
+        "connected": account is not None,
+        "email": account and account["email"],
+        "running": is_syncing(),
+        "last_sync_at": account and account["last_sync_at"],
+        "last_error": account and account["last_sync_error"],
+        "interval_minutes": config.SYNC_INTERVAL_MINUTES,
+    }
 
 
 @router.get("/login", dependencies=[Depends(require_api_key)])

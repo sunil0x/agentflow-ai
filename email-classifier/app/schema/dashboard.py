@@ -19,16 +19,41 @@ class EmailSummary(BaseModel):
     received_at: datetime | None
     classified_at: datetime
     label: Category
+    category: Category
     corrected_category: Category | None
     priority: Priority
     confidence: float
     review_status: ReviewStatus
+    provider: str
+    model: str
+    latency_ms: int | None
     attachments: list[Attachment]
 
 
 class EmailPage(BaseModel):
     items: list[EmailSummary]
     total: int
+
+
+class ProviderUsage(BaseModel):
+    provider: str
+    model: str
+    emails: int
+    average_latency_ms: int | None
+
+
+class UsageStats(BaseModel):
+    usage: list[ProviderUsage]
+    failed: int
+
+
+class SyncStatus(BaseModel):
+    connected: bool
+    email: str | None
+    running: bool
+    last_sync_at: datetime | None
+    last_error: str | None
+    interval_minutes: float | None
 
 
 class EmailDetail(BaseModel):
