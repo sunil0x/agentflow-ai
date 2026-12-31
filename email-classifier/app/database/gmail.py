@@ -16,5 +16,6 @@ def save_account(email: str, refresh_token: bytes) -> None:
 
 
 def get_account():
+    sql = "SELECT email, refresh_token, connected_at FROM gmail_accounts"
     with get_connection() as conn:
-        return conn.execute("SELECT email, connected_at FROM gmail_accounts").fetchone()
+        return conn.execute(sql).fetchone()

@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.database.gmail import get_account
+from app.schema.classification import GmailMessage
 from app.security.access import require_api_key
 from app.services.gmail_auth import (
     GmailLoginError,
@@ -9,8 +10,26 @@ from app.services.gmail_auth import (
     finish_login,
     start_login,
 )
+from app.services.gmail_reader import (
+    GmailNotConnectedError,
+    GmailUnavailableError,
+    list_messages,
+)
 
 router = APIRouter(prefix="/auth/google", tags=["gmail"])
+messages_router = APIRouter(prefix="/gmail", tags=["gmail"])
+
+
+@messages_router.get("/messages", response_model=list[GmailMessage])
+def messages(limit: int = Query(5, ge=1, le=20)):
+    try:
+        return list_messages(limit)
+    except GmailNotConnectedError as error:
+        raise HTTPException(409, str(error))
+    except GoogleRequestError as error:
+        raise HTTPException(502, str(error))
+    except (GmailNotConfiguredError, GmailUnavailableError) as error:
+        raise HTTPException(503, str(error))
 
 
 @router.get("/login", dependencies=[Depends(require_api_key)])

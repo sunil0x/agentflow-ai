@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
+TOKEN_URI = "https://oauth2.googleapis.com/token"
 
 
 class GmailNotConfiguredError(Exception):
@@ -31,7 +32,7 @@ class GoogleRequestError(Exception):
 _pending: dict[str, Flow] = {}
 
 
-def _cipher() -> Fernet:
+def get_cipher() -> Fernet:
     if not (
         config.GOOGLE_CLIENT_ID
         and config.GOOGLE_CLIENT_SECRET
@@ -46,12 +47,12 @@ def _cipher() -> Fernet:
 
 def start_login() -> str:
     """Return the Google page where the user allows read access."""
-    _cipher()  # fail now rather than after the user has signed in
+    get_cipher()  # fail now rather than after the user has signed in
     client = {
         "client_id": config.GOOGLE_CLIENT_ID,
         "client_secret": config.GOOGLE_CLIENT_SECRET,
         "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-        "token_uri": "https://oauth2.googleapis.com/token",
+        "token_uri": TOKEN_URI,
     }
     flow = Flow.from_client_config(
         {"web": client}, scopes=SCOPES, redirect_uri=config.GOOGLE_REDIRECT_URI
@@ -65,7 +66,7 @@ def start_login() -> str:
 
 def finish_login(state: str, code: str) -> str:
     """Exchange Google's code for tokens, save the refresh token, return the address."""
-    cipher = _cipher()
+    cipher = get_cipher()
     flow = _pending.pop(state, None)
     if flow is None:
         raise GmailLoginError("unknown or expired login, start again")

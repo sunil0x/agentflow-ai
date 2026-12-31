@@ -55,7 +55,7 @@ py -m tests.test_emails               # accuracy test
 
 ## Connect Gmail (optional)
 
-The app asks for read-only access. It can't send, delete or change your mail. Reading new emails is not built yet; this step only connects the account.
+The app asks for read-only access. It can't send, delete or change your mail. You can connect an account and view its latest emails; classifying them automatically is not built yet.
 
 Finish Setup and Run first. You need your own Google client: a Personal mode client only works for the account that created it.
 
@@ -81,6 +81,7 @@ Finish Setup and Run first. You need your own Google client: a Personal mode cli
    ```
 
 8. Check later with `GET /auth/google/status`.
+9. Read your newest inbox emails with `GET /gmail/messages?limit=5` (1 to 20). They are shown only: not classified, not saved and not sent to an LLM.
 
 The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
 
@@ -116,9 +117,10 @@ These tests fake the database and the LLM, so they need no PostgreSQL, Ollama or
 | --- | --- |
 | 400 | Gmail sign-in was cancelled or expired |
 | 401 | Missing or wrong API key |
+| 409 | Gmail is not connected, or must be connected again |
 | 422 | Invalid input |
 | 502 | The LLM or Google rejected the request or returned an unusable answer |
-| 503 | The LLM or database is unavailable, or Gmail is not configured |
+| 503 | The LLM, Gmail or database is unavailable, or Gmail is not configured |
 | 500 | Unexpected error |
 
 Logs go to the server terminal. They record status, timing and result labels, not email content.
@@ -146,7 +148,7 @@ email-classifier/
     ├── config.py      settings from .env
     ├── prompts.py     LLM prompts
     ├── api/           HTTP routes
-    ├── services/      classification and review logic
+    ├── services/      classification, review and Gmail logic
     ├── providers/     LLM providers
     ├── database/      PostgreSQL access
     └── schema/        Pydantic models

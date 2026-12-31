@@ -23,6 +23,10 @@ class ClassifyRequest(BaseModel):
         return value
 
 
+class GmailMessage(ClassifyRequest):
+    id: str
+
+
 class ClassifyResponse(EmailAnalysis):
     id:int
     created_at: datetime

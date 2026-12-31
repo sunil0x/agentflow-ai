@@ -6,6 +6,7 @@ from fastapi import FastAPI,Depends
 from fastapi.responses import JSONResponse
 
 from app.api.classify import router as classify_router
+from app.api.gmail import messages_router as gmail_messages_router
 from app.api.gmail import router as gmail_router
 from app.api.health import router as health_router
 from app.config import LOG_LEVEL
@@ -22,6 +23,7 @@ app = FastAPI(title="AgentFlow AI", version="0.1.0")
 app.include_router(health_router)
 app.include_router(classify_router, dependencies=[Depends(require_api_key)])
 app.include_router(gmail_router)
+app.include_router(gmail_messages_router, dependencies=[Depends(require_api_key)])
 
 
 @app.middleware("http")
