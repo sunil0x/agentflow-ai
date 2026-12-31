@@ -89,6 +89,25 @@ Sync sends each new email to the LLM and saves it, including its text, in your d
 
 The refresh token is saved encrypted in your database. To remove the app's access, use your [Google Account connections](https://myaccount.google.com/connections).
 
+## Dashboard
+
+A React web app for reading, searching and correcting classified emails. You need [Node.js](https://nodejs.org) 22.12 or newer.
+
+1. Build it from the project root (again after pulling changes):
+
+   ```
+   cd frontend
+   npm install
+   npm run build
+   ```
+
+2. Run the migration and restart the server (see Run).
+3. Open http://localhost:8000/app and sign in with your `APP_API_KEY`. The browser keeps a 7-day session cookie, not the key. Without an `APP_API_KEY`, there is no sign-in.
+
+Changing a category keeps the model's prediction next to yours. Reclassifying with Gemini or Groq sends the email to their servers, and the dashboard says so before you confirm.
+
+To work on the frontend, keep the server running and use `npm run dev` in `frontend`, then open http://localhost:5173/app/.
+
 ## Choose the LLM
 
 The API uses Ollama by default. To use Gemini or Groq, set `LLM_PROVIDER` and the matching key in `.env`, then restart the server:
@@ -140,10 +159,18 @@ Logs go to the server terminal. They record status, timing and result labels, no
 | Google: `Error 403: client_user_mismatch` | Sign in with the account that created the Google project. |
 | Google: `Error 400: redirect_uri_mismatch` | The redirect URI in Google must exactly match `GOOGLE_REDIRECT_URI`. |
 | `Field required` at `/auth/google/callback` | Don't open that address yourself. Start from `GET /auth/google/login`. |
+| `/app` says `Not Found` | Build the dashboard, then restart the server. |
 
 ## Layout
 
 ```
+frontend/src/
+├── api/               calls to the backend
+├── components/        shared buttons, badges, dialogs
+├── layout/            sidebar and top bar
+├── inbox/             email list, details, reclassify dialog
+└── pages/             one file per page
+
 email-classifier/
 ├── main.py            CLI demo
 ├── tests/             unit and API tests, accuracy test

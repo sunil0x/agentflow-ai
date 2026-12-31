@@ -1,0 +1,36 @@
+import { Navigate, Route, Routes } from 'react-router'
+import { useSession } from './api/hooks'
+import { ErrorState } from './components/States'
+import { AppShell } from './layout/AppShell'
+import { FOLDERS } from './lib/folders'
+import { InboxPage } from './pages/InboxPage'
+import { SignInPage } from './pages/SignInPage'
+
+export default function App() {
+  const session = useSession()
+
+  if (session.isPending) return null
+  if (session.isError) {
+    return (
+      <div className="h-dvh">
+        <ErrorState error={session.error} onRetry={session.refetch} />
+      </div>
+    )
+  }
+  if (!session.data.signed_in) return <SignInPage />
+
+  return (
+    <Routes>
+      <Route element={<AppShell canSignOut={session.data.required} />}>
+        {FOLDERS.map((folder) => (
+          <Route
+            key={folder.path}
+            path={`${folder.path}/:emailId?`}
+            element={<InboxPage key={folder.path} folder={folder} />}
+          />
+        ))}
+        <Route path="*" element={<Navigate to="/inbox" replace />} />
+      </Route>
+    </Routes>
+  )
+}
