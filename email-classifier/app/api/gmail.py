@@ -1,7 +1,10 @@
+from contextlib import contextmanager
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.database.gmail import get_account
-from app.schema.classification import GmailMessage
+from app.providers.base import ProviderUnavailableError
+from app.schema.classification import GmailMessage, ProviderName, SyncResult
 from app.security.access import require_api_key
 from app.services.gmail_auth import (
     GmailLoginError,
@@ -15,21 +18,34 @@ from app.services.gmail_reader import (
     GmailUnavailableError,
     list_messages,
 )
+from app.services.gmail_sync import SyncInProgressError, sync_inbox
 
 router = APIRouter(prefix="/auth/google", tags=["gmail"])
 messages_router = APIRouter(prefix="/gmail", tags=["gmail"])
 
 
-@messages_router.get("/messages", response_model=list[GmailMessage])
-def messages(limit: int = Query(5, ge=1, le=20)):
+@contextmanager
+def inbox_errors():
     try:
-        return list_messages(limit)
-    except GmailNotConnectedError as error:
+        yield
+    except (GmailNotConnectedError, SyncInProgressError) as error:
         raise HTTPException(409, str(error))
     except GoogleRequestError as error:
         raise HTTPException(502, str(error))
-    except (GmailNotConfiguredError, GmailUnavailableError) as error:
+    except (GmailNotConfiguredError, GmailUnavailableError, ProviderUnavailableError) as error:
         raise HTTPException(503, str(error))
+
+
+@messages_router.get("/messages", response_model=list[GmailMessage])
+def messages(limit: int = Query(5, ge=1, le=20)):
+    with inbox_errors():
+        return list_messages(limit)
+
+
+@messages_router.post("/sync", response_model=SyncResult)
+def sync(limit: int = Query(10, ge=1, le=50), provider: ProviderName | None = None):
+    with inbox_errors():
+        return sync_inbox(limit, provider)
 
 
 @router.get("/login", dependencies=[Depends(require_api_key)])

@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Literal
 from datetime import datetime
-from app.schema.email import EmailAnalysis
+from app.schema.email import Attachment, EmailAnalysis
 
 
 ProviderName = Literal['ollama','groq','gemini']
@@ -13,8 +13,9 @@ class ClassifyRequest(BaseModel):
     subject: str = Field(max_length=1000)
     date: str = Field(max_length=100)
     body: str = Field(min_length=1, max_length=20_000)
+    attachments: list[Attachment] = Field(default=[], max_length=20)
 
-    @field_validator("*")
+    @field_validator("sender", "recipient", "subject", "date", "body")
     @classmethod
     def reject_null_characters(cls, value: str) -> str:
         # PostgreSQL text columns cannot store them.
@@ -33,6 +34,19 @@ class ClassifyResponse(EmailAnalysis):
     review_status: Literal["accepted", "need_review"]
     provider:str
     model: str
+
+
+class SyncedEmail(ClassifyResponse):
+    sender: str
+    subject: str
+    attachments: list[Attachment] = []
+
+
+class SyncResult(BaseModel):
+    classified: list[SyncedEmail]
+    already_classified: int
+    failed: int
+    stopped: str | None
     
 class HistoryItem(ClassifyResponse):
     sender:str
@@ -40,6 +54,7 @@ class HistoryItem(ClassifyResponse):
     subject:str
     date:str
     body:str
+    attachments: list[Attachment] = []
     
 
 

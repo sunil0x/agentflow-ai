@@ -2,12 +2,19 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 
+class Attachment(BaseModel):
+    name: str = Field(max_length=255)
+    type: str = Field(max_length=255)
+    size: int = Field(ge=0)
+
+
 class EmailInput(BaseModel):
     sender:str
     recipient:str
     subject:str
     date:str
     body:str
+    attachments: list[Attachment] = []
     
 class EmailAnalysis(BaseModel):
     category: Literal[

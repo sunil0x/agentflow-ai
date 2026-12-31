@@ -1,6 +1,7 @@
 """Read the connected account's inbox. Read-only."""
 
 import logging
+from collections.abc import Callable
 
 import requests
 from cryptography.fernet import InvalidToken
@@ -47,8 +48,13 @@ def _credentials() -> Credentials:
     )
 
 
-def list_messages(limit: int) -> list[dict[str, str]]:
-    """Return the newest inbox messages, newest first."""
+def list_messages(
+    limit: int, skip: Callable[[list[str]], set[str]] | None = None
+) -> list[dict]:
+    """Return the newest inbox messages, newest first.
+
+    `skip` gets the listed ids and returns those that need not be downloaded.
+    """
     try:
         with AuthorizedSession(_credentials()) as session:
             listing = session.get(
@@ -58,10 +64,15 @@ def list_messages(limit: int) -> list[dict[str, str]]:
             )
             listing.raise_for_status()
 
+            ids = [item["id"] for item in listing.json().get("messages", [])]
+            skipped = skip(ids) if skip and ids else set()
+
             messages = []
-            for item in listing.json().get("messages", []):
+            for message_id in ids:
+                if message_id in skipped:
+                    continue
                 response = session.get(
-                    f"{MESSAGES_URL}/{item['id']}", params={"format": "full"}, timeout=30
+                    f"{MESSAGES_URL}/{message_id}", params={"format": "full"}, timeout=30
                 )
                 if response.status_code == 404:  # deleted since it was listed
                     continue

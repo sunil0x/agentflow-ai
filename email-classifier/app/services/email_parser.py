@@ -85,8 +85,30 @@ def _body(payload: dict, mime_type: str) -> str:
     )
 
 
-def parse_message(message: dict) -> dict[str, str]:
-    """Return id, sender, recipient, subject, date and body, within classifier limits."""
+def _attachments(payload: dict) -> list[dict]:
+    """Name, type and size of each attached file. Nothing is downloaded."""
+    found = []
+    for part in _walk(payload):
+        name = _clean(part.get("filename", "")).replace("\n", " ")
+        if not name:
+            continue
+        mime_type = part.get("mimeType", "")
+        disposition = _headers(part).get("content-disposition", "").lower()
+        # Signature logos and pictures inside the text are not really attachments.
+        if mime_type.startswith("image/") and disposition.startswith("inline"):
+            continue
+        found.append(
+            {
+                "name": name[:255],
+                "type": mime_type[:255],
+                "size": part.get("body", {}).get("size", 0),
+            }
+        )
+    return found[:20]
+
+
+def parse_message(message: dict) -> dict:
+    """Return the id and the classifier's input fields, within its limits."""
     payload = message.get("payload", {})
     headers = _headers(payload)
 
@@ -107,4 +129,5 @@ def parse_message(message: dict) -> dict[str, str]:
         "subject": header("subject", 1000),
         "date": header("date", 100),
         "body": body[:20_000],
+        "attachments": _attachments(payload),
     }

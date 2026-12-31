@@ -8,7 +8,9 @@ from google.auth.exceptions import RefreshError
 
 from app import config
 from app.main import app
+from app.prompts import build_email_prompt
 from app.schema.classification import ClassifyRequest
+from app.schema.email import EmailInput
 from app.security import access
 from app.services import gmail_reader
 from app.services.email_parser import parse_message
@@ -80,6 +82,32 @@ def test_every_message_can_be_classified(raw, body):
     ClassifyRequest.model_validate({k: v for k, v in parsed.items() if k != "id"})
 
 
+def test_attachments_are_described_but_inline_pictures_are_not():
+    def file(name, mime_type, disposition):
+        return {
+            "mimeType": mime_type,
+            "filename": name,
+            "headers": [{"name": "Content-Disposition", "value": disposition}],
+            "body": {"attachmentId": "x", "size": 120},
+        }
+
+    parsed = parse_message(
+        message(
+            part("text/plain", "see attached"),
+            file("invoice.pdf", "application/pdf", "attachment; filename=invoice.pdf"),
+            file("logo.png", "image/png", "inline; filename=logo.png"),
+        )
+    )
+
+    assert parsed["attachments"] == [
+        {"name": "invoice.pdf", "type": "application/pdf", "size": 120}
+    ]
+    assert parsed["body"] == "see attached"
+    request = ClassifyRequest.model_validate({k: v for k, v in parsed.items() if k != "id"})
+    prompt = build_email_prompt(EmailInput(**request.model_dump()))
+    assert "invoice.pdf (application/pdf)" in prompt
+
+
 @pytest.fixture
 def gmail(monkeypatch):
     token = Fernet(config.TOKEN_ENCRYPTION_KEY).encrypt(b"refresh-1")
@@ -106,6 +134,13 @@ def test_messages_are_listed_and_deleted_ones_skipped(gmail):
     [email] = response.json()
     assert (email["id"], email["sender"], email["body"]) == ("m1", "a@example.com", "hello")
     assert gmail.get.call_args_list[0].kwargs["params"] == {"maxResults": 2, "labelIds": "INBOX"}
+
+
+def test_skipped_messages_are_not_downloaded(gmail):
+    gmail.get.side_effect = [reply({"messages": [{"id": "seen"}]})]
+
+    assert gmail_reader.list_messages(5, skip=set) == []
+    assert gmail.get.call_count == 1
 
 
 def test_revoked_token_asks_to_connect_again(gmail):

@@ -1,3 +1,5 @@
+from psycopg.types.json import Jsonb
+
 from app.database.connection import get_connection
 
 
@@ -16,25 +18,35 @@ def save_classification(
     review_status,
     provider,
     model,
+    gmail_message_id=None,
+    attachments=(),
 ):
     sql = """
         INSERT INTO classifications (
             sender, recipient, subject, date, body,
             category, priority, confidence, summary, suggested_reply,
-            review_status, provider, model
+            review_status, provider, model, gmail_message_id, attachments
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING *
     """
     params = (
         sender, recipient, subject, date, body,
         category, priority, confidence, summary, suggested_reply,
-        review_status, provider, model,
+        review_status, provider, model, gmail_message_id, Jsonb(list(attachments)),
     )
     with get_connection() as conn:
         row = conn.execute(sql, params).fetchone()
     assert row is not None  # INSERT ... RETURNING always yields a row
     return row
+
+
+def classified_gmail_ids(message_ids: list[str]) -> set[str]:
+    """Return which of these Gmail messages already have a classification."""
+    sql = "SELECT gmail_message_id FROM classifications WHERE gmail_message_id = ANY(%s)"
+    with get_connection() as conn:
+        rows = conn.execute(sql, (message_ids,)).fetchall()
+    return {row["gmail_message_id"] for row in rows}
 
 
 def list_history(limit=20, offset=0):

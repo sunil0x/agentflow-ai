@@ -24,7 +24,11 @@ def select_provider(name: str | None) -> LLMProvider:
         raise ProviderUnavailableError(f"{name} is not configured") from error
 
 
-def classify_and_save(request: ClassifyRequest, provider_name: str | None = None):
+def classify_and_save(
+    request: ClassifyRequest,
+    provider_name: str | None = None,
+    gmail_message_id: str | None = None,
+):
     selected = select_provider(provider_name)
     email = request.model_dump()
     analysis = selected.classify(EmailInput(**email))
@@ -34,6 +38,7 @@ def classify_and_save(request: ClassifyRequest, provider_name: str | None = None
         review_status=get_review_status(analysis),
         provider=selected.name,
         model=selected.model,
+        gmail_message_id=gmail_message_id,
     )
     logger.info(
         "saved classification id=%s category=%s priority=%s review_status=%s",
