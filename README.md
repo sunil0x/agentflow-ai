@@ -1,6 +1,25 @@
 # agentflow-ai
 An AI-powered email assistant built with Python, Ollama and LLMs for intelligent email classification, prioritization, summarization and reply suggestions.
 
+![Inbox with a classified email, its summary and a suggested reply](docs/screenshots/inbox.png)
+
+| Overview | Review queue | AI providers |
+| --- | --- | --- |
+| ![Overview page](docs/screenshots/overview.png) | ![Review queue page](docs/screenshots/review.png) | ![AI providers page](docs/screenshots/providers.png) |
+
+The screenshots show demo mode: the emails are made up, and the results come from Ollama (`qwen2.5:7b`).
+
+## Demo mode
+
+Try the dashboard without Gmail. After Setup and building the dashboard, with Ollama running, from `email-classifier`:
+
+```
+py demo.py            # then open http://localhost:8001/app
+py demo.py reset      # start again from the beginning
+```
+
+The first start classifies 16 made-up emails, which takes a few minutes. Each sync then brings in one more, up to three. The demo uses its own database, `agentflow_demo`, so your own emails are not touched.
+
 ## Setup
 
 You need Python 3.10 or newer, PostgreSQL, and either [Ollama](https://ollama.com) or a Gemini or Groq API key.
