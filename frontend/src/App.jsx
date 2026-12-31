@@ -3,7 +3,9 @@ import { useSession } from './api/hooks'
 import { ErrorState } from './components/States'
 import { AppShell } from './layout/AppShell'
 import { FOLDERS } from './lib/folders'
+import { HistoryPage } from './pages/HistoryPage'
 import { InboxPage } from './pages/InboxPage'
+import { OverviewPage } from './pages/OverviewPage'
 import { SignInPage } from './pages/SignInPage'
 
 export default function App() {
@@ -29,7 +31,9 @@ export default function App() {
             element={<InboxPage key={folder.path} folder={folder} />}
           />
         ))}
-        <Route path="*" element={<Navigate to="/inbox" replace />} />
+        <Route path="overview" element={<OverviewPage />} />
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="*" element={<Navigate to="/overview" replace />} />
       </Route>
     </Routes>
   )

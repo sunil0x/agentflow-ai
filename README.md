@@ -91,7 +91,7 @@ The refresh token is saved encrypted in your database. To remove the app's acces
 
 ## Dashboard
 
-A React web app for reading, searching and correcting classified emails. You need [Node.js](https://nodejs.org) 22.12 or newer.
+A React web app for an overview of your inbox, and for reading, searching and correcting classified emails. You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 1. Build it from the project root (again after pulling changes):
 
