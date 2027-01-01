@@ -1,6 +1,8 @@
 # agentflow-ai
 An AI-powered email assistant built with Python, Ollama and LLMs for intelligent email classification, prioritization, summarization and reply suggestions.
 
+▶ [Watch the demo video](https://drive.google.com/file/d/1e_XrFTfQo8u8sXmBuxT1F_Dt7hJD7_1h/view?usp=drive_link)
+
 ![Inbox with a classified email, its summary and a suggested reply](docs/screenshots/inbox.png)
 
 | Overview | Review queue | AI providers |
